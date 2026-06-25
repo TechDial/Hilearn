@@ -1,0 +1,606 @@
+import { View, Text, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useStore } from '@/utils/store';
+import { useTheme } from '@/utils/theme';
+import { format, subDays, parseISO, eachDayOfInterval } from 'date-fns';
+import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
+import Svg, { Text as SvgText, Line, Circle, Path } from 'react-native-svg';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const CHART_WIDTH = SCREEN_WIDTH - 48;
+const BAR_CHART_HEIGHT = 160;
+const LINE_CHART_HEIGHT = 140;
+
+type Period = '7d' | '30d' | '90d';
+
+export default function ProgressScreen() {
+  const insets = useSafeAreaInsets();
+  const t = useTheme();
+  const subjects = useStore((s) => s.subjects);
+  const reviews = useStore((s) => s.reviews);
+  const sessions = useStore((s) => s.sessions);
+  const [period, setPeriod] = useState<Period>('30d');
+
+  const periodDays = period === '7d' ? 7 : period === '30d' ? 30 : 90;
+  const today = new Date();
+  const startDate = subDays(today, periodDays - 1);
+  const dateRange = eachDayOfInterval({ start: startDate, end: today });
+
+  // --- Overall stats ---
+  const totalCompleted = reviews.filter((r) => r.status === 'completed').length;
+  const totalSkipped = reviews.filter((r) => r.status === 'skipped').length;
+  const totalPending = reviews.filter((r) => r.status === 'pending').length;
+  const totalSessions = sessions.length;
+  const completionRate =
+    totalCompleted + totalSkipped > 0
+      ? Math.round((totalCompleted / (totalCompleted + totalSkipped)) * 100)
+      : 0;
+
+  // --- Streak ---
+  let streak = 0;
+  for (let i = 0; i < 365; i++) {
+    const d = format(subDays(today, i), 'yyyy-MM-dd');
+    const hasDone = reviews.some((r) => r.originalDate === d && r.status === 'completed');
+    if (hasDone) streak++;
+    else if (i > 0) break;
+  }
+
+  // --- Daily completions for line chart ---
+  const dailyData = dateRange.map((date) => {
+    const d = format(date, 'yyyy-MM-dd');
+    const done = reviews.filter((r) => r.originalDate === d && r.status === 'completed').length;
+    const total = reviews.filter((r) => r.originalDate === d && r.status !== 'pending').length;
+    return { date: d, done, total };
+  });
+
+  const maxDaily = Math.max(...dailyData.map((d) => d.done), 1);
+
+  // --- Per-subject stats ---
+  const subjectStats = subjects
+    .map((sub) => {
+      const subReviews = reviews.filter((r) => r.subjectId === sub.id);
+      const subSessions = sessions.filter((s) => s.subjectId === sub.id);
+      const completed = subReviews.filter((r) => r.status === 'completed').length;
+      const skipped = subReviews.filter((r) => r.status === 'skipped').length;
+      const pending = subReviews.filter((r) => r.status === 'pending').length;
+      const total = completed + skipped + pending;
+      const rate = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+      // Average accuracy for questions
+      const questionSessions = subSessions.filter(
+        (s) => s.type === 'questions' && s.stats && s.stats.total > 0
+      );
+      const avgAccuracy =
+        questionSessions.length > 0
+          ? Math.round(
+              questionSessions.reduce(
+                (acc, s) => acc + (s.stats!.correct / s.stats!.total) * 100,
+                0
+              ) / questionSessions.length
+            )
+          : null;
+
+      return {
+        subject: sub,
+        completed,
+        skipped,
+        pending,
+        total,
+        rate,
+        avgAccuracy,
+        sessionCount: subSessions.length,
+      };
+    })
+    .sort((a, b) => b.completed - a.completed);
+
+  const maxSubjectCompleted = Math.max(...subjectStats.map((s) => s.completed), 1);
+
+  // --- Line chart path ---
+  const buildLinePath = () => {
+    if (dailyData.length === 0) return '';
+    const stepX = CHART_WIDTH / (dailyData.length - 1 || 1);
+    return dailyData
+      .map((d, i) => {
+        const x = i * stepX;
+        const y = LINE_CHART_HEIGHT - 20 - (d.done / maxDaily) * (LINE_CHART_HEIGHT - 40);
+        return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+      })
+      .join(' ');
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>
+      <StatusBar style={t.isDark ? 'light' : 'dark'} />
+
+      <View
+        style={{
+          backgroundColor: t.headerBg,
+          paddingHorizontal: 24,
+          paddingVertical: 20,
+          borderBottomWidth: 1,
+          borderBottomColor: t.border,
+        }}
+      >
+        <Text style={{ fontSize: 23, fontWeight: '800', color: t.text }}>Progress</Text>
+      </View>
+
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 24 }}
+      >
+        {/* Period selector */}
+        <View
+          style={{
+            flexDirection: 'row',
+            backgroundColor: t.cardAlt,
+            borderRadius: 12,
+            padding: 4,
+            marginBottom: 20,
+            borderWidth: 1,
+            borderColor: t.border,
+          }}
+        >
+          {(['7d', '30d', '90d'] as Period[]).map((p) => (
+            <TouchableOpacity
+              key={p}
+              onPress={() => setPeriod(p)}
+              style={{
+                flex: 1,
+                paddingVertical: 8,
+                borderRadius: 10,
+                backgroundColor: period === p ? t.accent : 'transparent',
+                alignItems: 'center',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontWeight: '700',
+                  color: period === p ? '#FFFFFF' : t.textMuted,
+                }}
+              >
+                {p === '7d' ? '7 days' : p === '30d' ? '30 days' : '90 days'}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Summary cards */}
+        <View style={{ flexDirection: 'row', gap: 12, marginBottom: 14 }}>
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: t.accent,
+              borderRadius: 16,
+              padding: 16,
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ fontSize: 28, fontWeight: '900', color: '#FFFFFF' }}>{streak}</Text>
+            <Text style={{ fontSize: 11, color: '#DDD6FE', fontWeight: '600', marginTop: 4 }}>
+              Day Streak
+            </Text>
+          </View>
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: t.green,
+              borderRadius: 16,
+              padding: 16,
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ fontSize: 28, fontWeight: '900', color: '#FFFFFF' }}>
+              {completionRate}%
+            </Text>
+            <Text style={{ fontSize: 11, color: '#A7F3D0', fontWeight: '600', marginTop: 4 }}>
+              Completion
+            </Text>
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 12, marginBottom: 18 }}>
+          {[
+            { label: 'Reviews Done', value: totalCompleted },
+            { label: 'Sessions', value: totalSessions },
+            { label: 'Upcoming', value: totalPending },
+          ].map((stat) => (
+            <View
+              key={stat.label}
+              style={{
+                flex: 1,
+                backgroundColor: t.card,
+                borderRadius: 14,
+                padding: 14,
+                alignItems: 'center',
+                borderWidth: 1,
+                borderColor: t.border,
+              }}
+            >
+              <Text style={{ fontSize: 22, fontWeight: '900', color: t.text }}>{stat.value}</Text>
+              <Text
+                style={{
+                  fontSize: 10,
+                  color: t.textMuted,
+                  fontWeight: '600',
+                  marginTop: 3,
+                  textAlign: 'center',
+                }}
+              >
+                {stat.label}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {/* Daily activity line chart */}
+        <View
+          style={{
+            backgroundColor: t.card,
+            borderRadius: 20,
+            padding: 20,
+            marginBottom: 14,
+            borderWidth: 1,
+            borderColor: t.border,
+          }}
+        >
+          <Text style={{ fontSize: 15, fontWeight: '700', color: t.text, marginBottom: 16 }}>
+            Daily Reviews Completed
+          </Text>
+          {dailyData.every((d) => d.done === 0) ? (
+            <View
+              style={{ height: LINE_CHART_HEIGHT, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Text style={{ fontSize: 13, color: t.textFaint }}>
+                No reviews completed in this period
+              </Text>
+            </View>
+          ) : (
+            <Svg width={CHART_WIDTH} height={LINE_CHART_HEIGHT}>
+              {[0, 0.25, 0.5, 0.75, 1].map((frac, i) => {
+                const y = LINE_CHART_HEIGHT - 20 - frac * (LINE_CHART_HEIGHT - 40);
+                return (
+                  <Line
+                    key={i}
+                    x1={0}
+                    y1={y}
+                    x2={CHART_WIDTH}
+                    y2={y}
+                    stroke={t.border}
+                    strokeWidth={1}
+                  />
+                );
+              })}
+              <Path
+                d={buildLinePath()}
+                stroke={t.accent}
+                strokeWidth={2.5}
+                fill="none"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {dailyData
+                .filter((_, i) => i % Math.ceil(dailyData.length / 10) === 0)
+                .map((d) => {
+                  const fullIdx = dailyData.indexOf(d);
+                  const stepX = CHART_WIDTH / (dailyData.length - 1 || 1);
+                  const x = fullIdx * stepX;
+                  const y = LINE_CHART_HEIGHT - 20 - (d.done / maxDaily) * (LINE_CHART_HEIGHT - 40);
+                  return <Circle key={fullIdx} cx={x} cy={y} r={4} fill={t.accent} />;
+                })}
+              {dailyData
+                .filter(
+                  (_, i) =>
+                    i === 0 || i === Math.floor(dailyData.length / 2) || i === dailyData.length - 1
+                )
+                .map((d) => {
+                  const idx = dailyData.indexOf(d);
+                  const stepX = CHART_WIDTH / (dailyData.length - 1 || 1);
+                  const x = idx * stepX;
+                  return (
+                    <SvgText
+                      key={idx}
+                      x={x}
+                      y={LINE_CHART_HEIGHT - 2}
+                      fontSize={10}
+                      fill={t.textFaint}
+                      textAnchor="middle"
+                    >
+                      {format(parseISO(d.date), 'MMM d')}
+                    </SvgText>
+                  );
+                })}
+            </Svg>
+          )}
+        </View>
+
+        {/* Per-subject progress bars */}
+        <View
+          style={{
+            backgroundColor: t.card,
+            borderRadius: 20,
+            padding: 20,
+            marginBottom: 14,
+            borderWidth: 1,
+            borderColor: t.border,
+          }}
+        >
+          <Text style={{ fontSize: 15, fontWeight: '700', color: t.text, marginBottom: 16 }}>
+            Reviews by Subject
+          </Text>
+          {subjectStats.length === 0 ? (
+            <Text
+              style={{ fontSize: 13, color: t.textFaint, textAlign: 'center', paddingVertical: 16 }}
+            >
+              No subjects yet
+            </Text>
+          ) : (
+            <View style={{ gap: 16 }}>
+              {subjectStats.map(({ subject, completed, total, rate }) => (
+                <View key={subject.id}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: 6,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                      <View
+                        style={{
+                          width: 10,
+                          height: 10,
+                          borderRadius: 5,
+                          backgroundColor: subject.color,
+                        }}
+                      />
+                      <Text
+                        style={{ fontSize: 13, fontWeight: '600', color: t.text, flex: 1 }}
+                        numberOfLines={1}
+                      >
+                        {subject.name}
+                      </Text>
+                    </View>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: t.textMuted }}>
+                      {completed}/{total}
+                    </Text>
+                  </View>
+                  <View
+                    style={{
+                      height: 9,
+                      backgroundColor: t.cardAlt,
+                      borderRadius: 5,
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: `${rate}%`,
+                        height: '100%',
+                        backgroundColor: subject.color,
+                        borderRadius: 5,
+                      }}
+                    />
+                  </View>
+                  <Text style={{ fontSize: 10, color: t.textFaint, marginTop: 2 }}>{rate}%</Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+
+        {/* Subject detail cards */}
+        <Text
+          style={{
+            fontSize: 14,
+            fontWeight: '700',
+            color: t.textMuted,
+            marginBottom: 10,
+            textTransform: 'uppercase',
+            letterSpacing: 0.5,
+          }}
+        >
+          Subject Details
+        </Text>
+        <View style={{ gap: 10 }}>
+          {subjectStats.map(
+            ({ subject, completed, skipped, pending, rate, avgAccuracy, sessionCount }) => (
+              <View
+                key={subject.id}
+                style={{
+                  backgroundColor: t.card,
+                  borderRadius: 16,
+                  padding: 16,
+                  borderWidth: 1,
+                  borderColor: t.border,
+                  borderLeftWidth: 4,
+                  borderLeftColor: subject.color,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+                  <View
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: 5,
+                      backgroundColor: subject.color,
+                      marginRight: 10,
+                    }}
+                  />
+                  <Text style={{ flex: 1, fontSize: 15, fontWeight: '700', color: t.text }}>
+                    {subject.name}
+                  </Text>
+                  <View
+                    style={{
+                      backgroundColor: subject.color + '25',
+                      borderRadius: 8,
+                      paddingHorizontal: 10,
+                      paddingVertical: 4,
+                    }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: subject.color }}>
+                      {rate}%
+                    </Text>
+                  </View>
+                </View>
+                <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+                  {[
+                    { label: 'Done', value: completed, color: t.green },
+                    { label: 'Skipped', value: skipped, color: t.amber },
+                    { label: 'Pending', value: pending, color: t.textMuted },
+                    { label: 'Sessions', value: sessionCount, color: '#3B82F6' },
+                    ...(avgAccuracy !== null
+                      ? [{ label: 'Accuracy', value: `${avgAccuracy}%`, color: t.accent }]
+                      : []),
+                  ].map((stat) => (
+                    <View key={stat.label} style={{ alignItems: 'center', minWidth: 44 }}>
+                      <Text style={{ fontSize: 18, fontWeight: '800', color: stat.color }}>
+                        {stat.value}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 9,
+                          color: t.textFaint,
+                          fontWeight: '600',
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        {stat.label}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )
+          )}
+        </View>
+
+        {/* Recent sessions */}
+        {sessions.length > 0 && (
+          <View style={{ marginTop: 18 }}>
+            <Text
+              style={{
+                fontSize: 14,
+                fontWeight: '700',
+                color: t.textMuted,
+                marginBottom: 10,
+                textTransform: 'uppercase',
+                letterSpacing: 0.5,
+              }}
+            >
+              Recent Sessions
+            </Text>
+            <View style={{ gap: 8 }}>
+              {[...sessions]
+                .reverse()
+                .slice(0, 10)
+                .map((session) => {
+                  const subject = subjects.find((s) => s.id === session.subjectId);
+                  const accuracy =
+                    session.stats && session.stats.total > 0
+                      ? Math.round((session.stats.correct / session.stats.total) * 100)
+                      : null;
+                  return (
+                    <View
+                      key={session.id}
+                      style={{
+                        backgroundColor: t.card,
+                        borderRadius: 13,
+                        padding: 14,
+                        borderWidth: 1,
+                        borderColor: t.border,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 5 }}>
+                        <View
+                          style={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: 4,
+                            backgroundColor: subject?.color || t.textFaint,
+                            marginRight: 8,
+                          }}
+                        />
+                        <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: t.text }}>
+                          {subject?.name || 'Unknown'}
+                        </Text>
+                        <Text style={{ fontSize: 11, color: t.textFaint }}>{session.date}</Text>
+                      </View>
+                      <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 6 }}>
+                        {session.topic}
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+                        <View
+                          style={{
+                            backgroundColor:
+                              session.type === 'theory' ? t.accentLight : t.amberLight,
+                            borderRadius: 5,
+                            paddingHorizontal: 7,
+                            paddingVertical: 2,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 10,
+                              fontWeight: '700',
+                              color: session.type === 'theory' ? t.accentText : t.amberText,
+                            }}
+                          >
+                            {session.type === 'theory' ? 'Theory' : 'Questions'}
+                          </Text>
+                        </View>
+                        {session.duration && (
+                          <View
+                            style={{
+                              backgroundColor: t.greenLight,
+                              borderRadius: 5,
+                              paddingHorizontal: 7,
+                              paddingVertical: 2,
+                            }}
+                          >
+                            <Text style={{ fontSize: 10, fontWeight: '700', color: t.greenText }}>
+                              {session.duration}min
+                            </Text>
+                          </View>
+                        )}
+                        {accuracy !== null && (
+                          <View
+                            style={{
+                              backgroundColor: t.accentLight,
+                              borderRadius: 5,
+                              paddingHorizontal: 7,
+                              paddingVertical: 2,
+                            }}
+                          >
+                            <Text style={{ fontSize: 10, fontWeight: '700', color: t.accentText }}>
+                              {accuracy}%
+                            </Text>
+                          </View>
+                        )}
+                        {(session.tags || []).slice(0, 2).map((tag) => (
+                          <View
+                            key={tag}
+                            style={{
+                              backgroundColor: t.cardAlt,
+                              borderRadius: 5,
+                              paddingHorizontal: 7,
+                              paddingVertical: 2,
+                              borderWidth: 1,
+                              borderColor: t.border,
+                            }}
+                          >
+                            <Text style={{ fontSize: 10, color: t.textMuted }}>{tag}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  );
+                })}
+            </View>
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
