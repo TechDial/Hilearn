@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useTranslation, useLanguageStore, LANGUAGES, SupportedLanguage } from '@/utils/i18n';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { supabase } from '@/utils/supabaseClient';
 
 const DAY_KEYS = [
   { key: 'days.sun', value: 0 },
@@ -61,6 +62,14 @@ export default function SettingsScreen() {
     });
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
+  };
+
+  const changeLanguage = async (code: SupportedLanguage) => {
+    setLanguage(code);
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session) {
+      await supabase.from('profiles').update({ language: code }).eq('id', session.user.id);
+    }
   };
 
   const handleReset = () => {
@@ -412,7 +421,7 @@ export default function SettingsScreen() {
             {LANGUAGES.map((lang) => (
               <TouchableOpacity
                 key={lang.code}
-                onPress={() => setLanguage(lang.code)}
+                onPress={() => changeLanguage(lang.code)}
                 style={{
                   flex: 1,
                   paddingVertical: 12,

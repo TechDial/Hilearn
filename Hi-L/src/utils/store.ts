@@ -13,6 +13,7 @@ import {
 import { generateReviewsForSession } from './srs';
 import { format } from 'date-fns';
 import { supabase } from './supabaseClient';
+import { useLanguageStore } from './i18n';
 
 const DEFAULT_SETTINGS: Settings = {
   userName: '',
@@ -98,6 +99,7 @@ export const useStore = create<StoreState>()(
             daily_subject_limit: state.settings.dailySubjectLimit,
             study_days: state.settings.studyDays,
             review_any_day: state.settings.reviewAnyDay,
+            language: useLanguageStore.getState().language,
           });
         }
       },
@@ -567,6 +569,10 @@ export const syncFromSupabase = async (userId: string) => {
     const { data: pauseIntervals } = await supabase.from('pause_intervals').select('*').eq('user_id', userId);
 
     if (profile) {
+      if (profile.language) {
+        useLanguageStore.getState().setLanguage(profile.language as any);
+      }
+
       const mappedSubjects: Subject[] = (subjects || []).map(s => ({
         id: s.id,
         name: s.name,
@@ -625,7 +631,7 @@ export const syncFromSupabase = async (userId: string) => {
           dailySubjectLimit: profile.daily_subject_limit,
           studyDays: profile.study_days,
           reviewAnyDay: profile.review_any_day,
-          weightRules: mappedWeightRules,
+          weightRules: mappedWeightRules as any,
           pauseIntervals: mappedPauseIntervals,
           subjectWeights: {},
           subjectPriorities: [],
@@ -652,6 +658,7 @@ export const syncAllToSupabase = async (userId: string) => {
       daily_subject_limit: state.settings.dailySubjectLimit,
       study_days: state.settings.studyDays,
       review_any_day: state.settings.reviewAnyDay,
+      language: useLanguageStore.getState().language,
     });
 
     // 2. Subjects
@@ -736,13 +743,13 @@ export const handleAuthSync = async () => {
   if (!session) return;
   const userId = session.user.id;
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('id')
-    .eq('id', userId)
-    .maybeSingle();
+  // Check if there are any subjects in Supabase for this user
+  const { count } = await supabase
+    .from('subjects')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId);
 
-  if (profile) {
+  if (count && count > 0) {
     await syncFromSupabase(userId);
   } else {
     await syncAllToSupabase(userId);

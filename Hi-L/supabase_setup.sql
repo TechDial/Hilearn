@@ -14,6 +14,7 @@ create table if not exists public.profiles (
   daily_subject_limit integer not null default 3,
   study_days integer[] not null default array[1,2,3,4,5],
   review_any_day boolean not null default true,
+  language text not null default 'en',
   updated_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
 
@@ -126,12 +127,13 @@ create policy "Users can modify their own pause_intervals" on public.pause_inter
 create or replace function public.handle_new_user()
 returns trigger as $$
 begin
-  insert into public.profiles (id, user_name, start_date, end_date)
+  insert into public.profiles (id, user_name, start_date, end_date, language)
   values (
     new.id,
     coalesce(new.raw_user_meta_data->>'user_name', 'Student'),
     current_date,
-    (current_date + interval '1 year')::date
+    (current_date + interval '1 year')::date,
+    coalesce(new.raw_user_meta_data->>'language', 'en')
   );
   return new;
 end;
