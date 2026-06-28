@@ -4,14 +4,18 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronRight, Plus, X } from 'lucide-react-native';
 import { useStore } from '@/utils/store';
+import { useTranslation } from '@/utils/i18n';
 import { generateInitialSchedule } from '@/utils/scheduler';
 import { Subject, Settings } from '@/types';
 import ColorPicker from '@/components/ColorPicker';
 import { StatusBar } from 'expo-status-bar';
+import { useTheme } from '@/utils/theme';
 
 export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const tr = useTranslation();
+  const t = useTheme();
   const completeSetup = useStore((state) => state.completeSetup);
 
   const [step, setStep] = useState(1);
@@ -29,13 +33,13 @@ export default function OnboardingScreen() {
   const [selectedColor, setSelectedColor] = useState('#8B5CF6');
 
   const daysOfWeek = [
-    { label: 'Sun', value: 0 },
-    { label: 'Mon', value: 1 },
-    { label: 'Tue', value: 2 },
-    { label: 'Wed', value: 3 },
-    { label: 'Thu', value: 4 },
-    { label: 'Fri', value: 5 },
-    { label: 'Sat', value: 6 },
+    { label: tr('days.sun'), value: 0 },
+    { label: tr('days.mon'), value: 1 },
+    { label: tr('days.tue'), value: 2 },
+    { label: tr('days.wed'), value: 3 },
+    { label: tr('days.thu'), value: 4 },
+    { label: tr('days.fri'), value: 5 },
+    { label: tr('days.sat'), value: 6 },
   ];
 
   const toggleDay = (day: number) => {
@@ -48,7 +52,7 @@ export default function OnboardingScreen() {
 
   const addSubject = () => {
     if (!newSubjectName.trim()) {
-      Alert.alert('Error', 'Please enter a subject name');
+      Alert.alert(tr('common.error'), tr('subjects.enterSubjectName'));
       return;
     }
     const newSubject: Subject = {
@@ -68,19 +72,19 @@ export default function OnboardingScreen() {
   const handleNext = () => {
     if (step === 1) {
       if (!userName.trim()) {
-        Alert.alert('Required', 'Please enter your name');
+        Alert.alert(tr('common.required'), tr('onboarding.enterName'));
         return;
       }
       setStep(2);
     } else if (step === 2) {
       if (studyDays.length === 0) {
-        Alert.alert('Required', 'Please select at least one study day');
+        Alert.alert(tr('common.required'), tr('onboarding.selectStudyDay'));
         return;
       }
       setStep(3);
     } else if (step === 3) {
       if (subjects.length === 0) {
-        Alert.alert('Required', 'Please add at least one subject');
+        Alert.alert(tr('common.required'), tr('onboarding.addSubject'));
         return;
       }
       setStep(4);
@@ -106,8 +110,8 @@ export default function OnboardingScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FFFFFF', paddingTop: insets.top }}>
-      <StatusBar style="dark" />
+    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top }}>
+      <StatusBar style={t.isDark ? 'light' : 'dark'} />
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 24 }}
@@ -121,7 +125,7 @@ export default function OnboardingScreen() {
                 flex: 1,
                 height: 4,
                 borderRadius: 2,
-                backgroundColor: s <= step ? '#8B5CF6' : '#E5E7EB',
+                backgroundColor: s <= step ? t.accent : t.border,
               }}
             />
           ))}
@@ -130,70 +134,73 @@ export default function OnboardingScreen() {
         {/* Step 1: Welcome */}
         {step === 1 && (
           <View>
-            <Text style={{ fontSize: 32, fontWeight: '600', color: '#111827', marginBottom: 8 }}>
-              Welcome! 👋
+            <Text style={{ fontSize: 26, fontWeight: '800', color: t.text, marginBottom: 8 }}>
+              {tr('onboarding.welcome')} 👋
             </Text>
-            <Text style={{ fontSize: 16, color: '#6B7280', marginBottom: 32 }}>
-              Let's set up your study schedule
+            <Text style={{ fontSize: 16, color: t.textMuted, marginBottom: 32 }}>
+              {tr('onboarding.welcomeDesc')}
             </Text>
 
-            <Text style={{ fontSize: 14, fontWeight: '500', color: '#111827', marginBottom: 8 }}>
-              What's your name?
+            <Text style={{ fontSize: 13, fontWeight: '700', color: t.text, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+              {tr('onboarding.whatIsName')}
             </Text>
             <TextInput
               value={userName}
               onChangeText={setUserName}
-              placeholder="Enter your name"
+              placeholder={tr('onboarding.namePlaceholder')}
+              placeholderTextColor={t.textFaint}
               style={{
-                backgroundColor: '#F9FAFB',
+                backgroundColor: t.card,
                 borderWidth: 1,
-                borderColor: '#E5E7EB',
+                borderColor: t.border,
                 borderRadius: 12,
                 paddingHorizontal: 16,
                 paddingVertical: 14,
                 fontSize: 16,
-                color: '#111827',
+                color: t.text,
                 marginBottom: 24,
               }}
             />
 
-            <Text style={{ fontSize: 14, fontWeight: '500', color: '#111827', marginBottom: 8 }}>
-              Study period
+            <Text style={{ fontSize: 13, fontWeight: '700', color: t.text, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+              {tr('onboarding.studyPeriod')}
             </Text>
             <View style={{ gap: 12 }}>
               <View>
-                <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 6 }}>Start Date</Text>
+                <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 6 }}>{tr('subjects.start')}</Text>
                 <TextInput
                   value={startDate}
                   onChangeText={setStartDate}
                   placeholder="YYYY-MM-DD"
+                  placeholderTextColor={t.textFaint}
                   style={{
-                    backgroundColor: '#F9FAFB',
+                    backgroundColor: t.card,
                     borderWidth: 1,
-                    borderColor: '#E5E7EB',
+                    borderColor: t.border,
                     borderRadius: 12,
                     paddingHorizontal: 16,
                     paddingVertical: 14,
                     fontSize: 16,
-                    color: '#111827',
+                    color: t.text,
                   }}
                 />
               </View>
               <View>
-                <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 6 }}>End Date</Text>
+                <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 6 }}>{tr('subjects.end')}</Text>
                 <TextInput
                   value={endDate}
                   onChangeText={setEndDate}
                   placeholder="YYYY-MM-DD"
+                  placeholderTextColor={t.textFaint}
                   style={{
-                    backgroundColor: '#F9FAFB',
+                    backgroundColor: t.card,
                     borderWidth: 1,
-                    borderColor: '#E5E7EB',
+                    borderColor: t.border,
                     borderRadius: 12,
                     paddingHorizontal: 16,
                     paddingVertical: 14,
                     fontSize: 16,
-                    color: '#111827',
+                    color: t.text,
                   }}
                 />
               </View>
@@ -204,36 +211,37 @@ export default function OnboardingScreen() {
         {/* Step 2: Study Preferences */}
         {step === 2 && (
           <View>
-            <Text style={{ fontSize: 32, fontWeight: '600', color: '#111827', marginBottom: 8 }}>
-              Study Preferences 📚
+            <Text style={{ fontSize: 26, fontWeight: '800', color: t.text, marginBottom: 8 }}>
+              {tr('onboarding.studyPrefs')} 📚
             </Text>
-            <Text style={{ fontSize: 16, color: '#6B7280', marginBottom: 32 }}>
-              Configure your daily schedule
+            <Text style={{ fontSize: 16, color: t.textMuted, marginBottom: 32 }}>
+              {tr('onboarding.studyPrefsDesc')}
             </Text>
 
-            <Text style={{ fontSize: 14, fontWeight: '500', color: '#111827', marginBottom: 8 }}>
-              Daily subject limit
+            <Text style={{ fontSize: 13, fontWeight: '700', color: t.text, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+              {tr('onboarding.dailyLimit')}
             </Text>
             <TextInput
               value={dailyLimit}
               onChangeText={setDailyLimit}
               keyboardType="number-pad"
               placeholder="3"
+              placeholderTextColor={t.textFaint}
               style={{
-                backgroundColor: '#F9FAFB',
+                backgroundColor: t.card,
                 borderWidth: 1,
-                borderColor: '#E5E7EB',
+                borderColor: t.border,
                 borderRadius: 12,
                 paddingHorizontal: 16,
                 paddingVertical: 14,
                 fontSize: 16,
-                color: '#111827',
+                color: t.text,
                 marginBottom: 24,
               }}
             />
 
-            <Text style={{ fontSize: 14, fontWeight: '500', color: '#111827', marginBottom: 12 }}>
-              Which days do you study?
+            <Text style={{ fontSize: 13, fontWeight: '700', color: t.text, marginBottom: 12, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+              {tr('onboarding.whichDays')}
             </Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {daysOfWeek.map((day) => (
@@ -244,9 +252,9 @@ export default function OnboardingScreen() {
                     flex: 1,
                     paddingVertical: 12,
                     borderRadius: 8,
-                    backgroundColor: studyDays.includes(day.value) ? '#8B5CF6' : '#F9FAFB',
+                    backgroundColor: studyDays.includes(day.value) ? t.accent : t.card,
                     borderWidth: 1,
-                    borderColor: studyDays.includes(day.value) ? '#8B5CF6' : '#E5E7EB',
+                    borderColor: studyDays.includes(day.value) ? t.accent : t.border,
                     alignItems: 'center',
                   }}
                 >
@@ -254,7 +262,7 @@ export default function OnboardingScreen() {
                     style={{
                       fontSize: 12,
                       fontWeight: '600',
-                      color: studyDays.includes(day.value) ? '#FFFFFF' : '#6B7280',
+                      color: studyDays.includes(day.value) ? '#FFFFFF' : t.textMuted,
                     }}
                   >
                     {day.label}
@@ -270,25 +278,25 @@ export default function OnboardingScreen() {
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 marginTop: 24,
-                backgroundColor: '#F9FAFB',
+                backgroundColor: t.card,
                 borderRadius: 12,
                 padding: 16,
                 borderWidth: 1,
-                borderColor: '#E5E7EB',
+                borderColor: t.border,
               }}
             >
               <View>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: '#111827' }}>
-                  Reviews on any day
+                <Text style={{ fontSize: 14, fontWeight: '600', color: t.text }}>
+                  {tr('settings.reviewsAnyDay')}
                 </Text>
-                <Text style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>
-                  Reviews can fall on non-study days
+                <Text style={{ fontSize: 12, color: t.textMuted, marginTop: 2 }}>
+                  {tr('settings.reviewsAnyDayDesc')}
                 </Text>
               </View>
               <Switch
                 value={reviewAnyDay}
                 onValueChange={setReviewAnyDay}
-                trackColor={{ false: '#E5E7EB', true: '#8B5CF6' }}
+                trackColor={{ false: t.border, true: t.accent }}
                 thumbColor="#FFFFFF"
               />
             </View>
@@ -298,18 +306,18 @@ export default function OnboardingScreen() {
         {/* Step 3: Add Subjects */}
         {step === 3 && (
           <View>
-            <Text style={{ fontSize: 32, fontWeight: '600', color: '#111827', marginBottom: 8 }}>
-              Add Subjects 📖
+            <Text style={{ fontSize: 26, fontWeight: '800', color: t.text, marginBottom: 8 }}>
+              {tr('onboarding.addSubjects')} 📖
             </Text>
-            <Text style={{ fontSize: 16, color: '#6B7280', marginBottom: 32 }}>
-              What subjects will you study?
+            <Text style={{ fontSize: 16, color: t.textMuted, marginBottom: 32 }}>
+              {tr('onboarding.addSubjectsDesc')}
             </Text>
 
             <View
               style={{
-                backgroundColor: '#F9FAFB',
+                backgroundColor: t.card,
                 borderWidth: 1,
-                borderColor: '#E5E7EB',
+                borderColor: t.border,
                 borderRadius: 12,
                 padding: 16,
                 marginBottom: 24,
@@ -318,21 +326,22 @@ export default function OnboardingScreen() {
               <TextInput
                 value={newSubjectName}
                 onChangeText={setNewSubjectName}
-                placeholder="Subject name"
+                placeholder={tr('subjects.subjectNamePlaceholder')}
+                placeholderTextColor={t.textFaint}
                 style={{
                   fontSize: 16,
-                  color: '#111827',
+                  color: t.text,
                   marginBottom: 16,
                 }}
               />
-              <Text style={{ fontSize: 14, fontWeight: '500', color: '#111827', marginBottom: 12 }}>
-                Pick a color
+              <Text style={{ fontSize: 13, fontWeight: '700', color: t.text, marginBottom: 12, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                {tr('onboarding.pickColor')}
               </Text>
               <ColorPicker selectedColor={selectedColor} onSelectColor={setSelectedColor} />
               <TouchableOpacity
                 onPress={addSubject}
                 style={{
-                  backgroundColor: '#8B5CF6',
+                  backgroundColor: t.accent,
                   borderRadius: 8,
                   paddingVertical: 12,
                   alignItems: 'center',
@@ -344,7 +353,7 @@ export default function OnboardingScreen() {
               >
                 <Plus size={20} color="#FFFFFF" />
                 <Text style={{ fontSize: 16, fontWeight: '600', color: '#FFFFFF' }}>
-                  Add Subject
+                  {tr('subjects.addSubjectBtn')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -357,9 +366,9 @@ export default function OnboardingScreen() {
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
-                      backgroundColor: '#FFFFFF',
+                      backgroundColor: t.card,
                       borderWidth: 1,
-                      borderColor: '#E5E7EB',
+                      borderColor: t.border,
                       borderRadius: 12,
                       padding: 16,
                     }}
@@ -373,11 +382,11 @@ export default function OnboardingScreen() {
                         marginRight: 12,
                       }}
                     />
-                    <Text style={{ flex: 1, fontSize: 16, fontWeight: '600', color: '#111827' }}>
+                    <Text style={{ flex: 1, fontSize: 16, fontWeight: '600', color: t.text }}>
                       {subject.name}
                     </Text>
                     <TouchableOpacity onPress={() => removeSubject(subject.id)}>
-                      <X size={24} color="#6B7280" />
+                      <X size={24} color={t.textMuted} />
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -389,44 +398,44 @@ export default function OnboardingScreen() {
         {/* Step 4: Preview */}
         {step === 4 && (
           <View>
-            <Text style={{ fontSize: 32, fontWeight: '600', color: '#111827', marginBottom: 8 }}>
-              All Set! 🎉
+            <Text style={{ fontSize: 26, fontWeight: '800', color: t.text, marginBottom: 8 }}>
+              {tr('onboarding.allSet')} 🎉
             </Text>
-            <Text style={{ fontSize: 16, color: '#6B7280', marginBottom: 32 }}>
-              Review your configuration
+            <Text style={{ fontSize: 16, color: t.textMuted, marginBottom: 32 }}>
+              {tr('onboarding.allSetDesc')}
             </Text>
 
             <View
               style={{
-                backgroundColor: '#F9FAFB',
+                backgroundColor: t.card,
                 borderWidth: 1,
-                borderColor: '#E5E7EB',
+                borderColor: t.border,
                 borderRadius: 12,
                 padding: 20,
                 gap: 16,
               }}
             >
               <View>
-                <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 4 }}>Name</Text>
-                <Text style={{ fontSize: 16, fontWeight: '600', color: '#111827' }}>
+                <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 4 }}>{tr('onboarding.namePlaceholder')}</Text>
+                <Text style={{ fontSize: 16, fontWeight: '600', color: t.text }}>
                   {userName}
                 </Text>
               </View>
               <View>
-                <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 4 }}>Period</Text>
-                <Text style={{ fontSize: 16, fontWeight: '600', color: '#111827' }}>
+                <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 4 }}>{tr('onboarding.studyPeriod')}</Text>
+                <Text style={{ fontSize: 16, fontWeight: '600', color: t.text }}>
                   {startDate} → {endDate}
                 </Text>
               </View>
               <View>
-                <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 4 }}>Daily Limit</Text>
-                <Text style={{ fontSize: 16, fontWeight: '600', color: '#111827' }}>
+                <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 4 }}>{tr('onboarding.dailyLimit')}</Text>
+                <Text style={{ fontSize: 16, fontWeight: '600', color: t.text }}>
                   {dailyLimit} subjects/day
                 </Text>
               </View>
               <View>
-                <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 4 }}>Subjects</Text>
-                <Text style={{ fontSize: 16, fontWeight: '600', color: '#111827' }}>
+                <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 4 }}>{tr('tabs.subjects')}</Text>
+                <Text style={{ fontSize: 16, fontWeight: '600', color: t.text }}>
                   {subjects.length} subjects
                 </Text>
               </View>
@@ -435,7 +444,7 @@ export default function OnboardingScreen() {
             <TouchableOpacity
               onPress={handleFinish}
               style={{
-                backgroundColor: '#8B5CF6',
+                backgroundColor: t.accent,
                 borderRadius: 12,
                 paddingVertical: 16,
                 alignItems: 'center',
@@ -443,7 +452,7 @@ export default function OnboardingScreen() {
               }}
             >
               <Text style={{ fontSize: 18, fontWeight: '600', color: '#FFFFFF' }}>
-                Generate Schedule
+                {tr('onboarding.generateSchedule')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -457,13 +466,14 @@ export default function OnboardingScreen() {
             padding: 24,
             paddingBottom: insets.bottom + 24,
             borderTopWidth: 1,
-            borderTopColor: '#E5E7EB',
+            borderTopColor: t.border,
+            backgroundColor: t.bg,
           }}
         >
           <TouchableOpacity
             onPress={handleNext}
             style={{
-              backgroundColor: '#8B5CF6',
+              backgroundColor: t.accent,
               borderRadius: 12,
               paddingVertical: 16,
               flexDirection: 'row',
@@ -472,7 +482,7 @@ export default function OnboardingScreen() {
               gap: 8,
             }}
           >
-            <Text style={{ fontSize: 18, fontWeight: '600', color: '#FFFFFF' }}>Next</Text>
+            <Text style={{ fontSize: 18, fontWeight: '600', color: '#FFFFFF' }}>{tr('onboarding.next')}</Text>
             <ChevronRight size={24} color="#FFFFFF" />
           </TouchableOpacity>
         </View>

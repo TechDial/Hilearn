@@ -11,7 +11,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '@/utils/store';
 import { useTheme, useThemeStore } from '@/utils/theme';
-import { format } from 'date-fns';
+import { useTranslation } from '@/utils/i18n';
+import { format, addDays } from 'date-fns';
 import {
   CheckCircle,
   XCircle,
@@ -23,28 +24,30 @@ import {
   Settings,
   Moon,
   Sun,
+  Clock,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 
 type StudyType = 'theory' | 'questions';
-const STUDY_TYPES: { label: string; value: StudyType }[] = [
-  { label: 'Theory', value: 'theory' },
-  { label: 'Questions', value: 'questions' },
+const STUDY_TYPE_KEYS: { key: string; value: StudyType }[] = [
+  { key: 'common.theory', value: 'theory' },
+  { key: 'common.questions', value: 'questions' },
 ];
-const DAYS_OF_WEEK = [
-  { label: 'Sun', value: 0 },
-  { label: 'Mon', value: 1 },
-  { label: 'Tue', value: 2 },
-  { label: 'Wed', value: 3 },
-  { label: 'Thu', value: 4 },
-  { label: 'Fri', value: 5 },
-  { label: 'Sat', value: 6 },
+const DAY_KEYS = [
+  { key: 'days.sun', value: 0 },
+  { key: 'days.mon', value: 1 },
+  { key: 'days.tue', value: 2 },
+  { key: 'days.wed', value: 3 },
+  { key: 'days.thu', value: 4 },
+  { key: 'days.fri', value: 5 },
+  { key: 'days.sat', value: 6 },
 ];
 
 export default function TodayScreen() {
   const insets = useSafeAreaInsets();
   const t = useTheme();
+  const tr = useTranslation();
   const isDark = useThemeStore((s) => s.isDark);
   const toggleTheme = useThemeStore((s) => s.toggleTheme);
 
@@ -54,6 +57,7 @@ export default function TodayScreen() {
   const settings = useStore((s) => s.settings);
   const completeReview = useStore((s) => s.completeReview);
   const skipReview = useStore((s) => s.skipReview);
+  const rescheduleReview = useStore((s) => s.rescheduleReview);
   const addSession = useStore((s) => s.addSession);
   const updateSettings = useStore((s) => s.updateSettings);
   const resetApp = useStore((s) => s.resetApp);
@@ -100,6 +104,23 @@ export default function TodayScreen() {
   const [sReviewAnyDay, setSReviewAnyDay] = useState(true);
   const [sSaved, setSSaved] = useState(false);
 
+  // reschedule modal state
+  const [rescheduleModal, setRescheduleModal] = useState(false);
+  const [rescheduleId, setRescheduleId] = useState('');
+  const [rescheduleTarget, setRescheduleTarget] = useState('');
+
+  const openReschedule = (reviewId: string) => {
+    setRescheduleId(reviewId);
+    setRescheduleTarget('');
+    setRescheduleModal(true);
+  };
+
+  const handleReschedule = () => {
+    if (!rescheduleTarget.match(/^\d{4}-\d{2}-\d{2}$/)) return;
+    rescheduleReview(rescheduleId, rescheduleTarget);
+    setRescheduleModal(false);
+  };
+
   const inp = (extra?: object) => ({
     backgroundColor: t.cardAlt,
     borderWidth: 1,
@@ -127,11 +148,11 @@ export default function TodayScreen() {
 
   const handleLogSession = () => {
     if (!logTopic.trim()) {
-      Alert.alert('Required', 'Please enter a topic');
+      Alert.alert(tr('common.required'), tr('today_alerts.topicRequired'));
       return;
     }
     if (!logSubjectId) {
-      Alert.alert('Required', 'Please select a subject');
+      Alert.alert(tr('common.required'), tr('today_alerts.subjectRequired'));
       return;
     }
     addSession({
@@ -186,7 +207,7 @@ export default function TodayScreen() {
 
   const saveSettings = () => {
     if (sStudyDays.length === 0) {
-      Alert.alert('Required', 'Select at least one study day');
+      Alert.alert(tr('common.required'), tr('today_alerts.studyDayRequired'));
       return;
     }
     updateSettings({
@@ -202,10 +223,10 @@ export default function TodayScreen() {
   };
 
   const handleReset = () =>
-    Alert.alert('Reset App', 'Delete ALL data permanently?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(tr('settings.resetApp'), tr('settings.resetAppConfirm'), [
+      { text: tr('common.cancel'), style: 'cancel' },
       {
-        text: 'Reset',
+        text: tr('common.reset'),
         style: 'destructive',
         onPress: () => {
           resetApp();
@@ -236,7 +257,7 @@ export default function TodayScreen() {
         >
           <View>
             <Text style={{ fontSize: 23, fontWeight: '800', color: t.text }}>
-              Hey, {settings.userName || 'there'} 👋
+              {tr('today.hey')} {settings.userName || 'there'} 👋
             </Text>
             <Text style={{ fontSize: 13, color: t.textMuted, marginTop: 2 }}>
               {format(new Date(), 'EEEE, MMMM d')}
@@ -256,7 +277,7 @@ export default function TodayScreen() {
               }}
             >
               <Plus size={16} color="#FFFFFF" />
-              <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFFFFF' }}>Log</Text>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFFFFF' }}>{tr('common.log')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={openSettings}
@@ -296,7 +317,7 @@ export default function TodayScreen() {
                 textTransform: 'uppercase',
               }}
             >
-              Pending
+              {tr('today.pending')}
             </Text>
           </View>
           <View
@@ -320,7 +341,7 @@ export default function TodayScreen() {
                 textTransform: 'uppercase',
               }}
             >
-              Done
+              {tr('common.done')}
             </Text>
           </View>
           {missedReviews.length > 0 && (
@@ -345,7 +366,7 @@ export default function TodayScreen() {
                   textTransform: 'uppercase',
                 }}
               >
-                Overdue
+                {tr('today.overdue')}
               </Text>
             </View>
           )}
@@ -373,7 +394,7 @@ export default function TodayScreen() {
                   letterSpacing: 0.5,
                 }}
               >
-                Overdue ({missedReviews.length})
+                {tr('today.overdue')} ({missedReviews.length})
               </Text>
               {showMissed ? (
                 <ChevronUp size={16} color={t.redText} />
@@ -428,24 +449,38 @@ export default function TodayScreen() {
                           }}
                         >
                           <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFFFFF' }}>
-                            Mark Done
+                            {tr('today.markDone')}
                           </Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           onPress={() => skipReview(review.id)}
                           style={{
-                            flex: 1,
                             backgroundColor: t.cardAlt,
                             borderWidth: 1,
                             borderColor: t.border,
                             borderRadius: 8,
                             paddingVertical: 8,
+                            paddingHorizontal: 12,
                             alignItems: 'center',
                           }}
                         >
                           <Text style={{ fontSize: 13, fontWeight: '700', color: t.textMuted }}>
-                            Skip
+                            {tr('common.skip')}
                           </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => openReschedule(review.id)}
+                          style={{
+                            backgroundColor: t.cardAlt,
+                            borderWidth: 1,
+                            borderColor: t.border,
+                            borderRadius: 8,
+                            paddingVertical: 8,
+                            paddingHorizontal: 12,
+                            alignItems: 'center',
+                          }}
+                        >
+                          <Clock size={14} color={t.textMuted} />
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -470,10 +505,10 @@ export default function TodayScreen() {
           >
             <Text style={{ fontSize: 42, marginBottom: 10 }}>🎉</Text>
             <Text style={{ fontSize: 18, fontWeight: '700', color: t.text, marginBottom: 6 }}>
-              All clear!
+              {tr('today.allClear')}
             </Text>
             <Text style={{ fontSize: 14, color: t.textMuted, textAlign: 'center' }}>
-              Nothing scheduled today. Tap "Log" to record a session.
+              {tr('today.nothingScheduled')}
             </Text>
           </View>
         ) : (
@@ -491,7 +526,7 @@ export default function TodayScreen() {
                     letterSpacing: 0.5,
                   }}
                 >
-                  Pending Today
+                  {tr('today.pendingToday')}
                 </Text>
                 <View style={{ gap: 12 }}>
                   {todayPending.map((review) => {
@@ -542,7 +577,7 @@ export default function TodayScreen() {
                                 textTransform: 'uppercase',
                               }}
                             >
-                              {isPlan ? 'Study' : 'Review'}
+                              {isPlan ? tr('common.study') : tr('common.review')}
                             </Text>
                           </View>
                         </View>
@@ -566,7 +601,7 @@ export default function TodayScreen() {
                             >
                               <BookOpen size={15} color="#FFFFFF" />
                               <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFFFFF' }}>
-                                Log Session
+                                {tr('today.logSession')}
                               </Text>
                             </TouchableOpacity>
                           ) : (
@@ -585,7 +620,7 @@ export default function TodayScreen() {
                             >
                               <CheckCircle size={15} color="#FFFFFF" />
                               <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFFFFF' }}>
-                                Done
+                                {tr('common.done')}
                               </Text>
                             </TouchableOpacity>
                           )}
@@ -605,7 +640,26 @@ export default function TodayScreen() {
                           >
                             <XCircle size={14} color={t.textFaint} />
                             <Text style={{ fontSize: 13, fontWeight: '600', color: t.textMuted }}>
-                              Skip
+                              {tr('common.skip')}
+                            </Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            onPress={() => openReschedule(review.id)}
+                            style={{
+                              backgroundColor: t.cardAlt,
+                              borderWidth: 1,
+                              borderColor: t.border,
+                              borderRadius: 10,
+                              paddingVertical: 10,
+                              paddingHorizontal: 14,
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 4,
+                            }}
+                          >
+                            <Clock size={14} color={t.textFaint} />
+                            <Text style={{ fontSize: 13, fontWeight: '600', color: t.textMuted }}>
+                              {tr('calendar.move')}
                             </Text>
                           </TouchableOpacity>
                         </View>
@@ -633,7 +687,7 @@ export default function TodayScreen() {
                       letterSpacing: 0.5,
                     }}
                   >
-                    Completed Today ({todayDone.length})
+                    {tr('today.completedToday')} ({todayDone.length})
                   </Text>
                   {showDone ? (
                     <ChevronUp size={16} color={t.textMuted} />
@@ -690,7 +744,7 @@ export default function TodayScreen() {
                                 textTransform: 'uppercase',
                               }}
                             >
-                              {review.status === 'completed' ? 'Done' : 'Skipped'}
+                              {review.status === 'completed' ? tr('common.done') : tr('common.skip')}
                             </Text>
                           </View>
                         </View>
@@ -729,7 +783,7 @@ export default function TodayScreen() {
               }}
             >
               <Text style={{ fontSize: 19, fontWeight: '800', color: t.text }}>
-                Log Study Session
+                {tr('today.logStudySession')}
               </Text>
               <TouchableOpacity onPress={() => setLogModal(false)}>
                 <X size={23} color={t.textMuted} />
@@ -746,7 +800,7 @@ export default function TodayScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Subject
+              {tr('today.subject')}
             </Text>
             <ScrollView
               horizontal
@@ -791,12 +845,12 @@ export default function TodayScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Topic / Content
+              {tr('today.topic')}
             </Text>
             <TextInput
               value={logTopic}
               onChangeText={setLogTopic}
-              placeholder="What did you study?"
+              placeholder={tr('today.topicPlaceholder')}
               placeholderTextColor={t.textFaint}
               style={{ ...inp(), marginBottom: 16 }}
             />
@@ -811,10 +865,10 @@ export default function TodayScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Study Type
+              {tr('today.type')}
             </Text>
             <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
-              {STUDY_TYPES.map((ty) => (
+              {STUDY_TYPE_KEYS.map((ty) => (
                 <TouchableOpacity
                   key={ty.value}
                   onPress={() => setLogType(ty.value)}
@@ -835,7 +889,7 @@ export default function TodayScreen() {
                       color: logType === ty.value ? '#FFFFFF' : t.text,
                     }}
                   >
-                    {ty.label}
+                    {tr(ty.key)}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -851,7 +905,7 @@ export default function TodayScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Duration (minutes)
+              {tr('today.durationMin')}
             </Text>
             <TextInput
               value={logDuration}
@@ -874,12 +928,12 @@ export default function TodayScreen() {
                     letterSpacing: 0.5,
                   }}
                 >
-                  Performance
+                  {tr('today.performance')}
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 12, marginBottom: 16 }}>
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 6 }}>
-                      Total Questions
+                      {tr('today.totalQuestions')}
                     </Text>
                     <TextInput
                       value={logTotal}
@@ -892,7 +946,7 @@ export default function TodayScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 6 }}>
-                      Correct
+                      {tr('today.correct')}
                     </Text>
                     <TextInput
                       value={logCorrect}
@@ -917,7 +971,7 @@ export default function TodayScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Tags (comma-separated)
+              {tr('today.tags')} ({tr('today.tagsSeparated')})
             </Text>
             <TextInput
               value={logTags}
@@ -937,7 +991,7 @@ export default function TodayScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Notes
+              {tr('today.notes')}
             </Text>
             <TextInput
               value={logNotes}
@@ -959,7 +1013,7 @@ export default function TodayScreen() {
               }}
             >
               <Text style={{ fontSize: 16, fontWeight: '800', color: '#FFFFFF' }}>
-                Save Session
+                {tr('today.saveSession')}
               </Text>
             </TouchableOpacity>
           </ScrollView>
@@ -987,7 +1041,7 @@ export default function TodayScreen() {
               }}
             >
               <Text style={{ fontSize: 19, fontWeight: '800', color: t.text }}>
-                Complete Review
+                {tr('today.completeReview')}
               </Text>
               <TouchableOpacity onPress={() => setCompleteModal(false)}>
                 <X size={23} color={t.textMuted} />
@@ -1004,10 +1058,10 @@ export default function TodayScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Review Type
+              {tr('today.type')}
             </Text>
             <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
-              {STUDY_TYPES.map((ty) => (
+              {STUDY_TYPE_KEYS.map((ty) => (
                 <TouchableOpacity
                   key={ty.value}
                   onPress={() => setPerfType(ty.value)}
@@ -1028,7 +1082,7 @@ export default function TodayScreen() {
                       color: perfType === ty.value ? '#FFFFFF' : t.text,
                     }}
                   >
-                    {ty.label}
+                    {tr(ty.key)}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -1044,7 +1098,7 @@ export default function TodayScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Duration (minutes)
+              {tr('today.durationMin')}
             </Text>
             <TextInput
               value={perfDuration}
@@ -1067,7 +1121,7 @@ export default function TodayScreen() {
                     letterSpacing: 0.5,
                   }}
                 >
-                  Performance
+                  {tr('today.performance')}
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 12, marginBottom: 16 }}>
                   <View style={{ flex: 1 }}>
@@ -1083,7 +1137,7 @@ export default function TodayScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 6 }}>
-                      Correct
+                      {tr('today.correct')}
                     </Text>
                     <TextInput
                       value={perfCorrect}
@@ -1108,7 +1162,7 @@ export default function TodayScreen() {
               }}
             >
               <Text style={{ fontSize: 16, fontWeight: '800', color: '#FFFFFF' }}>
-                Mark as Completed
+                {tr('today.submit')}
               </Text>
             </TouchableOpacity>
           </ScrollView>
@@ -1135,7 +1189,7 @@ export default function TodayScreen() {
                 marginBottom: 22,
               }}
             >
-              <Text style={{ fontSize: 19, fontWeight: '800', color: t.text }}>Settings</Text>
+              <Text style={{ fontSize: 19, fontWeight: '800', color: t.text }}>{tr('settings.title')}</Text>
               <TouchableOpacity onPress={() => setSettingsModal(false)}>
                 <X size={23} color={t.textMuted} />
               </TouchableOpacity>
@@ -1163,10 +1217,10 @@ export default function TodayScreen() {
                   {isDark ? <Moon size={18} color={t.accent} /> : <Sun size={18} color={t.amber} />}
                   <View>
                     <Text style={{ fontSize: 14, fontWeight: '700', color: t.text }}>
-                      Dark Mode
+                      {tr('settings.darkMode')}
                     </Text>
                     <Text style={{ fontSize: 12, color: t.textMuted, marginTop: 1 }}>
-                      Switch app appearance
+                      {tr('settings.appearance')}
                     </Text>
                   </View>
                 </View>
@@ -1189,12 +1243,12 @@ export default function TodayScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Your Name
+              {tr('settings.yourName')}
             </Text>
             <TextInput
               value={sName}
               onChangeText={setSName}
-              placeholder="Enter your name"
+              placeholder={tr('settings.namePlaceholder')}
               placeholderTextColor={t.textFaint}
               style={{ ...inp(), marginBottom: 16 }}
             />
@@ -1209,7 +1263,7 @@ export default function TodayScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Daily Subject Limit
+              {tr('settings.dailySubjectLimit')}
             </Text>
             <TextInput
               value={sLimit}
@@ -1230,12 +1284,12 @@ export default function TodayScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Study Period
+              {tr('settings.studyPeriod')}
             </Text>
             <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 5 }}>
-                  Start (YYYY-MM-DD)
+                  {tr('settings.start')} (YYYY-MM-DD)
                 </Text>
                 <TextInput
                   value={sStart}
@@ -1247,7 +1301,7 @@ export default function TodayScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 5 }}>
-                  End (YYYY-MM-DD)
+                  {tr('settings.end')} (YYYY-MM-DD)
                 </Text>
                 <TextInput
                   value={sEnd}
@@ -1269,10 +1323,10 @@ export default function TodayScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Study Days
+              {tr('settings.studyDays')}
             </Text>
             <View style={{ flexDirection: 'row', gap: 5, marginBottom: 16 }}>
-              {DAYS_OF_WEEK.map((d) => (
+              {DAY_KEYS.map((d) => (
                 <TouchableOpacity
                   key={d.value}
                   onPress={() => toggleStudyDay(d.value)}
@@ -1293,7 +1347,7 @@ export default function TodayScreen() {
                       color: sStudyDays.includes(d.value) ? '#FFFFFF' : t.textMuted,
                     }}
                   >
-                    {d.label}
+                    {tr(d.key)}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -1314,10 +1368,10 @@ export default function TodayScreen() {
             >
               <View>
                 <Text style={{ fontSize: 13, fontWeight: '600', color: t.text }}>
-                  Reviews on any day
+                  {tr('settings.reviewsAnyDay')}
                 </Text>
                 <Text style={{ fontSize: 11, color: t.textMuted, marginTop: 2 }}>
-                  Allow reviews outside study days
+                  {tr('settings.reviewsAnyDayDesc')}
                 </Text>
               </View>
               <Switch
@@ -1331,9 +1385,9 @@ export default function TodayScreen() {
             {/* Quick stats */}
             <View style={{ flexDirection: 'row', gap: 10, marginBottom: 22 }}>
               {[
-                { label: 'Subjects', value: subjects.length },
-                { label: 'Sessions', value: sessions.length },
-                { label: 'Done', value: reviews.filter((r) => r.status === 'completed').length },
+                { label: tr('tabs.subjects'), value: subjects.length },
+                { label: tr('subjects.sessions'), value: sessions.length },
+                { label: tr('common.done'), value: reviews.filter((r) => r.status === 'completed').length },
               ].map((s) => (
                 <View
                   key={s.label}
@@ -1366,7 +1420,7 @@ export default function TodayScreen() {
               }}
             >
               <Text style={{ fontSize: 15, fontWeight: '800', color: '#FFFFFF' }}>
-                {sSaved ? 'Saved!' : 'Save Changes'}
+                {sSaved ? tr('common.saved') : tr('settings.saveChanges')}
               </Text>
             </TouchableOpacity>
 
@@ -1381,9 +1435,152 @@ export default function TodayScreen() {
                 borderColor: t.red,
               }}
             >
-              <Text style={{ fontSize: 14, fontWeight: '700', color: t.red }}>Reset All Data</Text>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: t.red }}>{tr('settings.resetApp')}</Text>
             </TouchableOpacity>
           </ScrollView>
+        </View>
+      </Modal>
+
+      {/* Reschedule Modal */}
+      <Modal visible={rescheduleModal} transparent animationType="slide">
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
+          <View
+            style={{
+              backgroundColor: t.bg,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              padding: 24,
+              paddingBottom: insets.bottom + 24,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 20,
+              }}
+            >
+              <Text style={{ fontSize: 20, fontWeight: '800', color: t.text }}>
+                {tr('calendar.moveSession')}
+              </Text>
+              <TouchableOpacity
+                onPress={() => setRescheduleModal(false)}
+                style={{ backgroundColor: t.cardAlt, padding: 8, borderRadius: 12 }}
+              >
+                <X size={20} color={t.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: '700',
+                color: t.textMuted,
+                marginBottom: 12,
+                textTransform: 'uppercase',
+                letterSpacing: 0.5,
+              }}
+            >
+              {tr('calendar.pickNewDate')}
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 20 }}>
+              <View style={{ flexDirection: 'row', gap: 10, paddingRight: 20 }}>
+                {[0, 1, 2, 3, 4, 5, 6].map((offset) => {
+                  const date = addDays(new Date(), offset);
+                  const dateStr = format(date, 'yyyy-MM-dd');
+                  const isSelected = rescheduleTarget === dateStr;
+                  return (
+                    <TouchableOpacity
+                      key={offset}
+                      onPress={() => setRescheduleTarget(dateStr)}
+                      style={{
+                        backgroundColor: isSelected ? t.accent : t.card,
+                        borderWidth: 1,
+                        borderColor: isSelected ? t.accent : t.border,
+                        borderRadius: 14,
+                        paddingVertical: 12,
+                        paddingHorizontal: 16,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '700',
+                          color: isSelected ? '#FFFFFF' : t.textMuted,
+                          marginBottom: 4,
+                        }}
+                      >
+                        {format(date, 'EEE')}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 18,
+                          fontWeight: '800',
+                          color: isSelected ? '#FFFFFF' : t.text,
+                        }}
+                      >
+                        {format(date, 'd')}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: '700',
+                color: t.textMuted,
+                marginBottom: 12,
+                textTransform: 'uppercase',
+                letterSpacing: 0.5,
+              }}
+            >
+              {tr('calendar.orTypeDate')}
+            </Text>
+            <TextInput
+              value={rescheduleTarget}
+              onChangeText={setRescheduleTarget}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={t.textFaint}
+              style={{
+                backgroundColor: t.cardAlt,
+                borderWidth: 1,
+                borderColor: t.border,
+                borderRadius: 14,
+                paddingHorizontal: 16,
+                paddingVertical: 14,
+                fontSize: 16,
+                color: t.text,
+                marginBottom: 20,
+              }}
+            />
+
+            <TouchableOpacity
+              onPress={handleReschedule}
+              style={{
+                backgroundColor: rescheduleTarget.match(/^\d{4}-\d{2}-\d{2}$/)
+                  ? t.accent
+                  : t.cardAlt,
+                borderRadius: 14,
+                paddingVertical: 16,
+                alignItems: 'center',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 16,
+                  fontWeight: '800',
+                  color: rescheduleTarget.match(/^\d{4}-\d{2}-\d{2}$/) ? '#FFFFFF' : t.textMuted,
+                }}
+              >
+                {tr('calendar.moveSession')}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </Modal>
     </View>

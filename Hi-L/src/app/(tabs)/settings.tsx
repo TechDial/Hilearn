@@ -2,21 +2,27 @@ import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert, Switch } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '@/utils/store';
 import { useState } from 'react';
-import { User, Calendar, BookOpen, Trash2, RotateCcw } from 'lucide-react-native';
+import { User, Calendar, BookOpen, Trash2, RotateCcw, Globe, Download, Database } from 'lucide-react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useTranslation, useLanguageStore, LANGUAGES, SupportedLanguage } from '@/utils/i18n';
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 
-const DAYS = [
-  { label: 'Sun', value: 0 },
-  { label: 'Mon', value: 1 },
-  { label: 'Tue', value: 2 },
-  { label: 'Wed', value: 3 },
-  { label: 'Thu', value: 4 },
-  { label: 'Fri', value: 5 },
-  { label: 'Sat', value: 6 },
+const DAY_KEYS = [
+  { key: 'days.sun', value: 0 },
+  { key: 'days.mon', value: 1 },
+  { key: 'days.tue', value: 2 },
+  { key: 'days.wed', value: 3 },
+  { key: 'days.thu', value: 4 },
+  { key: 'days.fri', value: 5 },
+  { key: 'days.sat', value: 6 },
 ];
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
+  const tr = useTranslation();
+  const language = useLanguageStore((s) => s.language);
+  const setLanguage = useLanguageStore((s) => s.setLanguage);
   const settings = useStore((s) => s.settings);
   const updateSettings = useStore((s) => s.updateSettings);
   const resetApp = useStore((s) => s.resetApp);
@@ -42,7 +48,7 @@ export default function SettingsScreen() {
 
   const handleSave = () => {
     if (studyDays.length === 0) {
-      Alert.alert('Required', 'Select at least one study day');
+      Alert.alert(tr('common.required'), tr('settings_alerts.studyDayRequired'));
       return;
     }
     updateSettings({
@@ -59,13 +65,43 @@ export default function SettingsScreen() {
 
   const handleReset = () => {
     Alert.alert(
-      '⚠️ Reset App',
-      'This permanently deletes ALL your data including subjects, schedules, and sessions. Cannot be undone.',
+      tr('settings_alerts.resetTitle'),
+      tr('settings_alerts.resetMessage'),
       [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Reset Everything', style: 'destructive', onPress: resetApp },
+        { text: tr('common.cancel'), style: 'cancel' },
+        { text: tr('common.reset'), style: 'destructive', onPress: resetApp },
       ]
     );
+  };
+
+  const handleExport = async (type: 'sessions' | 'reviews' | 'all') => {
+    try {
+      let csv = '';
+      if (type === 'sessions' || type === 'all') {
+        if (type === 'all') csv += '--- SESSIONS ---\n';
+        csv += 'id,subjectId,date,duration,type,topic,stats.correct,stats.total,tags\n';
+        sessions.forEach(s => {
+          csv += `${s.id},${s.subjectId},${s.date},${s.duration || ''},${s.type},"${s.topic || ''}",${s.stats?.correct || ''},${s.stats?.total || ''},"${(s.tags || []).join(';')}"\n`;
+        });
+      }
+      if (type === 'reviews' || type === 'all') {
+        if (type === 'all') csv += '\n--- REVIEWS ---\n';
+        csv += 'id,subjectId,sessionId,status,originalDate,title\n';
+        reviews.forEach(r => {
+          csv += `${r.id},${r.subjectId},${r.sessionId},${r.status},${r.originalDate},"${r.title || ''}"\n`;
+        });
+      }
+      const filename = `hilearn_export_${type}_${Date.now()}.csv`;
+      const fileUri = `${FileSystem.documentDirectory}${filename}`;
+      await FileSystem.writeAsStringAsync(fileUri, csv, { encoding: FileSystem.EncodingType.UTF8 });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(fileUri);
+      } else {
+        Alert.alert('Error', 'Sharing is not available on this device');
+      }
+    } catch (e) {
+      Alert.alert('Export Failed', String(e));
+    }
   };
 
   return (
@@ -81,7 +117,7 @@ export default function SettingsScreen() {
           borderBottomColor: '#F3F4F6',
         }}
       >
-        <Text style={{ fontSize: 26, fontWeight: '800', color: '#111827' }}>⚙️ Settings</Text>
+        <Text style={{ fontSize: 26, fontWeight: '800', color: '#111827' }}>⚙️ {tr('settings.title')}</Text>
         <Text style={{ fontSize: 14, color: '#6B7280', marginTop: 4 }}>
           Manage your study preferences
         </Text>
@@ -106,7 +142,7 @@ export default function SettingsScreen() {
               {subjects.length}
             </Text>
             <Text style={{ fontSize: 11, color: '#7C3AED', fontWeight: '600', marginTop: 3 }}>
-              Subjects
+              {tr('tabs.subjects')}
             </Text>
           </View>
           <View
@@ -122,7 +158,7 @@ export default function SettingsScreen() {
               {sessions.length}
             </Text>
             <Text style={{ fontSize: 11, color: '#065F46', fontWeight: '600', marginTop: 3 }}>
-              Sessions
+              {tr('subjects.sessions')}
             </Text>
           </View>
           <View
@@ -138,7 +174,7 @@ export default function SettingsScreen() {
               {reviews.filter((r) => r.status === 'completed').length}
             </Text>
             <Text style={{ fontSize: 11, color: '#92400E', fontWeight: '600', marginTop: 3 }}>
-              Reviews Done
+              {tr('progress.completed')}
             </Text>
           </View>
         </View>
@@ -158,7 +194,7 @@ export default function SettingsScreen() {
             <View style={{ backgroundColor: '#EDE9FE', borderRadius: 10, padding: 8 }}>
               <User size={20} color="#8B5CF6" />
             </View>
-            <Text style={{ fontSize: 18, fontWeight: '800', color: '#111827' }}>Profile</Text>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: '#111827' }}>{tr('settings.profile')}</Text>
           </View>
           <Text
             style={{
@@ -170,12 +206,12 @@ export default function SettingsScreen() {
               letterSpacing: 0.5,
             }}
           >
-            Your Name
+            {tr('settings.yourName')}
           </Text>
           <TextInput
             value={userName}
             onChangeText={setUserName}
-            placeholder="Enter your name"
+            placeholder={tr('settings.namePlaceholder')}
             style={{
               backgroundColor: '#F9FAFB',
               borderWidth: 1,
@@ -205,7 +241,7 @@ export default function SettingsScreen() {
               <Calendar size={20} color="#10B981" />
             </View>
             <Text style={{ fontSize: 18, fontWeight: '800', color: '#111827' }}>
-              Study Schedule
+              {tr('settings.studySchedule')}
             </Text>
           </View>
 
@@ -219,7 +255,7 @@ export default function SettingsScreen() {
               letterSpacing: 0.5,
             }}
           >
-            Daily Subject Limit
+            {tr('settings.dailySubjectLimit')}
           </Text>
           <TextInput
             value={dailyLimit}
@@ -249,11 +285,11 @@ export default function SettingsScreen() {
               letterSpacing: 0.5,
             }}
           >
-            Study Period
+            {tr('settings.studyPeriod')}
           </Text>
           <View style={{ flexDirection: 'row', gap: 12, marginBottom: 20 }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 6 }}>Start Date</Text>
+              <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 6 }}>{tr('subjects.startDate')}</Text>
               <TextInput
                 value={startDate}
                 onChangeText={setStartDate}
@@ -271,7 +307,7 @@ export default function SettingsScreen() {
               />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 6 }}>End Date</Text>
+              <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 6 }}>{tr('subjects.endDate')}</Text>
               <TextInput
                 value={endDate}
                 onChangeText={setEndDate}
@@ -300,10 +336,10 @@ export default function SettingsScreen() {
               letterSpacing: 0.5,
             }}
           >
-            Study Days
+            {tr('settings.studyDays')}
           </Text>
           <View style={{ flexDirection: 'row', gap: 6, marginBottom: 20 }}>
-            {DAYS.map((day) => (
+            {DAY_KEYS.map((day) => (
               <TouchableOpacity
                 key={day.value}
                 onPress={() => toggleDay(day.value)}
@@ -322,7 +358,7 @@ export default function SettingsScreen() {
                     color: studyDays.includes(day.value) ? '#FFFFFF' : '#6B7280',
                   }}
                 >
-                  {day.label}
+                  {tr(day.key)}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -338,10 +374,10 @@ export default function SettingsScreen() {
           >
             <View>
               <Text style={{ fontSize: 15, fontWeight: '600', color: '#111827' }}>
-                Reviews on any day
+                {tr('settings.reviewsAnyDay')}
               </Text>
               <Text style={{ fontSize: 12, color: '#9CA3AF', marginTop: 2 }}>
-                Allow reviews outside study days
+                {tr('settings.reviewsAnyDayDesc')}
               </Text>
             </View>
             <Switch
@@ -350,6 +386,54 @@ export default function SettingsScreen() {
               trackColor={{ false: '#E5E7EB', true: '#8B5CF6' }}
               thumbColor="#FFFFFF"
             />
+          </View>
+        </View>
+
+        {/* Language section */}
+        <View
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderRadius: 20,
+            padding: 20,
+            marginBottom: 16,
+            borderWidth: 1,
+            borderColor: '#E5E7EB',
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 18 }}>
+            <View style={{ backgroundColor: '#DBEAFE', borderRadius: 10, padding: 8 }}>
+              <Globe size={20} color="#3B82F6" />
+            </View>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: '#111827' }}>
+              {tr('settings.language')}
+            </Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {LANGUAGES.map((lang) => (
+              <TouchableOpacity
+                key={lang.code}
+                onPress={() => setLanguage(lang.code)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 12,
+                  borderRadius: 12,
+                  backgroundColor: language === lang.code ? '#DBEAFE' : '#F3F4F6',
+                  alignItems: 'center',
+                  borderWidth: 1,
+                  borderColor: language === lang.code ? '#3B82F6' : 'transparent',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 14,
+                    fontWeight: '700',
+                    color: language === lang.code ? '#2563EB' : '#4B5563',
+                  }}
+                >
+                  {lang.nativeLabel}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
         </View>
 
@@ -365,7 +449,7 @@ export default function SettingsScreen() {
           }}
         >
           <Text style={{ fontSize: 17, fontWeight: '800', color: '#FFFFFF' }}>
-            {saved ? '✅ Saved!' : 'Save Changes'}
+            {saved ? `✅ ${tr('common.saved')}` : tr('settings.saveChanges')}
           </Text>
         </TouchableOpacity>
 
@@ -398,7 +482,7 @@ export default function SettingsScreen() {
               }}
             >
               <Text style={{ fontSize: 18, fontWeight: '800', color: '#111827' }}>v2.0</Text>
-              <Text style={{ fontSize: 11, color: '#9CA3AF', marginTop: 2 }}>Version</Text>
+              <Text style={{ fontSize: 11, color: '#9CA3AF', marginTop: 2 }}>{tr('settings.version')}</Text>
             </View>
             <View
               style={{
@@ -415,6 +499,86 @@ export default function SettingsScreen() {
           </View>
         </View>
 
+        {/* Export Data */}
+        <View
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderRadius: 20,
+            padding: 20,
+            marginBottom: 16,
+            borderWidth: 1,
+            borderColor: '#E5E7EB',
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 18 }}>
+            <View style={{ backgroundColor: '#E0F2FE', borderRadius: 10, padding: 8 }}>
+              <Database size={20} color="#0284C7" />
+            </View>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: '#111827' }}>
+              {tr('settings.exportData')}
+            </Text>
+          </View>
+
+          <View style={{ gap: 12 }}>
+            <TouchableOpacity
+              onPress={() => handleExport('sessions')}
+              style={{
+                backgroundColor: '#F3F4F6',
+                borderRadius: 12,
+                paddingVertical: 14,
+                paddingHorizontal: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+              }}
+            >
+              <Download size={16} color="#4B5563" />
+              <Text style={{ fontSize: 15, fontWeight: '700', color: '#4B5563' }}>
+                {tr('settings.exportSessions')}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => handleExport('reviews')}
+              style={{
+                backgroundColor: '#F3F4F6',
+                borderRadius: 12,
+                paddingVertical: 14,
+                paddingHorizontal: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+              }}
+            >
+              <Download size={16} color="#4B5563" />
+              <Text style={{ fontSize: 15, fontWeight: '700', color: '#4B5563' }}>
+                {tr('settings.exportReviews')}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => handleExport('all')}
+              style={{
+                backgroundColor: '#0284C7',
+                borderRadius: 12,
+                paddingVertical: 14,
+                paddingHorizontal: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+              }}
+            >
+              <Database size={16} color="#FFFFFF" />
+              <Text style={{ fontSize: 15, fontWeight: '800', color: '#FFFFFF' }}>
+                {tr('settings.exportAll')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
         {/* Danger zone */}
         <View
           style={{
@@ -427,11 +591,10 @@ export default function SettingsScreen() {
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
             <Trash2 size={20} color="#EF4444" />
-            <Text style={{ fontSize: 18, fontWeight: '800', color: '#EF4444' }}>Danger Zone</Text>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: '#EF4444' }}>{tr('settings.dangerZone')}</Text>
           </View>
           <Text style={{ fontSize: 13, color: '#9CA3AF', marginBottom: 16, lineHeight: 20 }}>
-            Resetting deletes all subjects, schedules, sessions, and settings permanently. This
-            cannot be undone.
+            {tr('settings.resetAppDescription')}
           </Text>
           <TouchableOpacity
             onPress={handleReset}
@@ -449,7 +612,7 @@ export default function SettingsScreen() {
           >
             <RotateCcw size={18} color="#EF4444" />
             <Text style={{ fontSize: 15, fontWeight: '700', color: '#EF4444' }}>
-              Reset All Data
+              {tr('settings.resetApp')}
             </Text>
           </TouchableOpacity>
         </View>

@@ -1,6 +1,7 @@
 import { View, Text, ScrollView, TouchableOpacity, Modal, TextInput, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '@/utils/store';
+import { useTranslation } from '@/utils/i18n';
 import { useState } from 'react';
 import { Plus, Zap, Pause, Trash2, X } from 'lucide-react-native';
 import { WeightRule, PauseInterval, PauseStrategy } from '@/types';
@@ -27,6 +28,7 @@ function uid() {
 
 export default function RulesScreen() {
   const insets = useSafeAreaInsets();
+  const tr = useTranslation();
   const settings = useStore((s) => s.settings);
   const subjects = useStore((s) => s.subjects);
   const addWeightRule = useStore((s) => s.addWeightRule);
@@ -59,11 +61,11 @@ export default function RulesScreen() {
 
   const handleAddRule = () => {
     if (!ruleSubjectId) {
-      Alert.alert('Required', 'Please select a subject');
+      Alert.alert(tr('common.required'), tr('subjects.selectSubject'));
       return;
     }
     if (!ruleStart || !ruleEnd) {
-      Alert.alert('Required', 'Please enter start and end dates (YYYY-MM-DD)');
+      Alert.alert(tr('common.required'), tr('subjects.enterDates'));
       return;
     }
     addWeightRule({
@@ -77,9 +79,9 @@ export default function RulesScreen() {
   };
 
   const handleDeleteRule = (id: string) => {
-    Alert.alert('Delete Rule', 'Remove this frequency rule?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => removeWeightRule(id) },
+    Alert.alert(tr('subjects.deleteRuleTitle'), tr('subjects.deleteRuleDesc'), [
+      { text: tr('common.cancel'), style: 'cancel' },
+      { text: tr('common.delete'), style: 'destructive', onPress: () => removeWeightRule(id) },
     ]);
   };
 
@@ -93,7 +95,7 @@ export default function RulesScreen() {
 
   const handleAddPause = () => {
     if (!pauseStart || !pauseEnd) {
-      Alert.alert('Required', 'Please enter start and end dates (YYYY-MM-DD)');
+      Alert.alert(tr('common.required'), tr('subjects.enterDates'));
       return;
     }
     addPauseInterval({
@@ -107,9 +109,9 @@ export default function RulesScreen() {
   };
 
   const handleDeletePause = (id: string) => {
-    Alert.alert('Delete Pause', 'Remove this pause period?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => removePauseInterval(id) },
+    Alert.alert(tr('subjects.deletePauseTitle'), tr('subjects.deletePauseDesc'), [
+      { text: tr('common.cancel'), style: 'cancel' },
+      { text: tr('common.delete'), style: 'destructive', onPress: () => removePauseInterval(id) },
     ]);
   };
 
@@ -127,9 +129,9 @@ export default function RulesScreen() {
           borderBottomColor: '#F3F4F6',
         }}
       >
-        <Text style={{ fontSize: 26, fontWeight: '800', color: '#111827' }}>⚙️ Rules</Text>
+        <Text style={{ fontSize: 26, fontWeight: '800', color: '#111827' }}>⚙️ {tr('tabs.rules')}</Text>
         <Text style={{ fontSize: 14, color: '#6B7280', marginTop: 4 }}>
-          Manage frequency rules and breaks
+          {tr('subjects.rulesAndPauses')}
         </Text>
       </View>
 
@@ -161,7 +163,7 @@ export default function RulesScreen() {
                 <Zap size={20} color="#F59E0B" />
               </View>
               <Text style={{ fontSize: 18, fontWeight: '800', color: '#111827' }}>
-                Frequency Rules
+                {tr('subjects.frequencyRules')}
               </Text>
             </View>
             <TouchableOpacity
@@ -177,12 +179,11 @@ export default function RulesScreen() {
               }}
             >
               <Plus size={16} color="#FFFFFF" />
-              <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFFFFF' }}>Add</Text>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFFFFF' }}>{tr('common.add')}</Text>
             </TouchableOpacity>
           </View>
           <Text style={{ fontSize: 13, color: '#6B7280', marginBottom: 16, lineHeight: 18 }}>
-            Force a subject to appear at a specific frequency during a date range, overriding the
-            default rotation.
+            {tr('subjects.frequencyRulesDesc')}
           </Text>
           {weightRules.length === 0 ? (
             <View
@@ -195,10 +196,10 @@ export default function RulesScreen() {
             >
               <Text style={{ fontSize: 32, marginBottom: 8 }}>⚡</Text>
               <Text style={{ fontSize: 14, fontWeight: '600', color: '#374151' }}>
-                No rules yet
+                {tr('subjects.noFrequencyRules')}
               </Text>
               <Text style={{ fontSize: 13, color: '#9CA3AF', textAlign: 'center', marginTop: 4 }}>
-                Add a rule to prioritize a subject during a specific period
+                {tr('subjects.frequencyRulesDesc')}
               </Text>
             </View>
           ) : (
@@ -295,7 +296,7 @@ export default function RulesScreen() {
                 <Pause size={20} color="#8B5CF6" />
               </View>
               <Text style={{ fontSize: 18, fontWeight: '800', color: '#111827' }}>
-                Pause Periods
+                {tr('subjects.pausePeriods')}
               </Text>
             </View>
             <TouchableOpacity
@@ -311,11 +312,11 @@ export default function RulesScreen() {
               }}
             >
               <Plus size={16} color="#FFFFFF" />
-              <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFFFFF' }}>Add</Text>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFFFFF' }}>{tr('common.add')}</Text>
             </TouchableOpacity>
           </View>
           <Text style={{ fontSize: 13, color: '#6B7280', marginBottom: 16, lineHeight: 18 }}>
-            Schedule breaks (vacations, exams) and choose how to handle sessions during that period.
+            {tr('subjects.pausePeriodsDesc')}
           </Text>
           {pauseIntervals.length === 0 ? (
             <View
@@ -328,10 +329,10 @@ export default function RulesScreen() {
             >
               <Text style={{ fontSize: 32, marginBottom: 8 }}>🏖</Text>
               <Text style={{ fontSize: 14, fontWeight: '600', color: '#374151' }}>
-                No breaks scheduled
+                {tr('subjects.noPauses')}
               </Text>
               <Text style={{ fontSize: 13, color: '#9CA3AF', textAlign: 'center', marginTop: 4 }}>
-                Add a pause to take a planned break from studies
+                {tr('subjects.pausePeriodsDesc')}
               </Text>
             </View>
           ) : (
@@ -415,7 +416,7 @@ export default function RulesScreen() {
               }}
             >
               <Text style={{ fontSize: 22, fontWeight: '800', color: '#111827' }}>
-                ⚡ Add Frequency Rule
+                ⚡ {tr('subjects.addFrequencyRule')}
               </Text>
               <TouchableOpacity onPress={() => setRuleModal(false)}>
                 <X size={26} color="#6B7280" />
@@ -431,7 +432,7 @@ export default function RulesScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Subject
+              {tr('today.subject')}
             </Text>
             <ScrollView
               horizontal
@@ -473,7 +474,7 @@ export default function RulesScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Frequency
+              {tr('subjects.frequency')}
             </Text>
             <View style={{ gap: 8, marginBottom: 22 }}>
               {FREQUENCIES.map((f) => (
@@ -518,12 +519,12 @@ export default function RulesScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Date Range
+              {tr('subjects.dateRange')}
             </Text>
             <View style={{ flexDirection: 'row', gap: 12, marginBottom: 28 }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 6 }}>
-                  Start (YYYY-MM-DD)
+                  {tr('subjects.start')} (YYYY-MM-DD)
                 </Text>
                 <TextInput
                   value={ruleStart}
@@ -543,7 +544,7 @@ export default function RulesScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 6 }}>
-                  End (YYYY-MM-DD)
+                  {tr('subjects.end')} (YYYY-MM-DD)
                 </Text>
                 <TextInput
                   value={ruleEnd}
@@ -571,7 +572,7 @@ export default function RulesScreen() {
                 alignItems: 'center',
               }}
             >
-              <Text style={{ fontSize: 17, fontWeight: '800', color: '#FFFFFF' }}>Add Rule</Text>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: '#FFFFFF' }}>{tr('subjects.addRuleBtn')}</Text>
             </TouchableOpacity>
           </ScrollView>
         </View>
@@ -598,7 +599,7 @@ export default function RulesScreen() {
               }}
             >
               <Text style={{ fontSize: 22, fontWeight: '800', color: '#111827' }}>
-                🏖 Add Pause Period
+                🏖 {tr('subjects.addPausePeriod')}
               </Text>
               <TouchableOpacity onPress={() => setPauseModal(false)}>
                 <X size={26} color="#6B7280" />
@@ -614,12 +615,12 @@ export default function RulesScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Reason (optional)
+              {tr('subjects.reasonOptional')}
             </Text>
             <TextInput
               value={pauseReason}
               onChangeText={setPauseReason}
-              placeholder="e.g. Vacation, Exams"
+              placeholder={tr('subjects.reasonPlaceholder')}
               style={{
                 backgroundColor: '#F9FAFB',
                 borderWidth: 1,
@@ -642,12 +643,12 @@ export default function RulesScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Date Range
+              {tr('subjects.dateRange')}
             </Text>
             <View style={{ flexDirection: 'row', gap: 12, marginBottom: 22 }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 6 }}>
-                  Start (YYYY-MM-DD)
+                  {tr('subjects.start')} (YYYY-MM-DD)
                 </Text>
                 <TextInput
                   value={pauseStart}
@@ -667,7 +668,7 @@ export default function RulesScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 12, color: '#6B7280', marginBottom: 6 }}>
-                  End (YYYY-MM-DD)
+                  {tr('subjects.end')} (YYYY-MM-DD)
                 </Text>
                 <TextInput
                   value={pauseEnd}
@@ -696,7 +697,7 @@ export default function RulesScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Strategy
+              {tr('subjects.strategy')}
             </Text>
             <View style={{ gap: 8, marginBottom: 28 }}>
               {PAUSE_STRATEGIES.map((s) => (
@@ -734,7 +735,7 @@ export default function RulesScreen() {
                 alignItems: 'center',
               }}
             >
-              <Text style={{ fontSize: 17, fontWeight: '800', color: '#FFFFFF' }}>Add Pause</Text>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: '#FFFFFF' }}>{tr('subjects.addPauseBtn')}</Text>
             </TouchableOpacity>
           </ScrollView>
         </View>

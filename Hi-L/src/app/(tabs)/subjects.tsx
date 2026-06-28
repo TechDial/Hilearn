@@ -2,6 +2,7 @@ import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert, Modal } fro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '@/utils/store';
 import { useTheme } from '@/utils/theme';
+import { useTranslation } from '@/utils/i18n';
 import { useState } from 'react';
 import { Plus, Edit2, Trash2, X, Zap, Pause } from 'lucide-react-native';
 import ColorPicker from '@/components/ColorPicker';
@@ -32,6 +33,7 @@ type MainTab = 'subjects' | 'rules';
 export default function SubjectsScreen() {
   const insets = useSafeAreaInsets();
   const t = useTheme();
+  const tr = useTranslation();
   const subjects = useStore((s) => s.subjects);
   const settings = useStore((s) => s.settings);
   const addSubject = useStore((s) => s.addSubject);
@@ -95,7 +97,7 @@ export default function SubjectsScreen() {
 
   const saveSubject = () => {
     if (!subjectName.trim()) {
-      Alert.alert('Required', 'Please enter a subject name');
+      Alert.alert(tr('common.required'), tr('subjects.enterSubjectName'));
       return;
     }
     if (editingSubject) {
@@ -107,9 +109,9 @@ export default function SubjectsScreen() {
   };
 
   const deleteSubject = (id: string) =>
-    Alert.alert('Delete Subject', 'This removes all associated sessions and reviews.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => removeSubject(id) },
+    Alert.alert(tr('subjects.deleteSubjectTitle'), tr('subjects.deleteSubjectDesc'), [
+      { text: tr('common.cancel'), style: 'cancel' },
+      { text: tr('common.delete'), style: 'destructive', onPress: () => removeSubject(id) },
     ]);
 
   // Rule actions
@@ -122,11 +124,11 @@ export default function SubjectsScreen() {
   };
   const saveRule = () => {
     if (!ruleSubjectId) {
-      Alert.alert('Required', 'Select a subject');
+      Alert.alert(tr('common.required'), tr('subjects.selectSubject'));
       return;
     }
     if (!ruleStart || !ruleEnd) {
-      Alert.alert('Required', 'Enter start and end dates');
+      Alert.alert(tr('common.required'), tr('subjects.enterDates'));
       return;
     }
     addWeightRule({
@@ -149,7 +151,7 @@ export default function SubjectsScreen() {
   };
   const savePause = () => {
     if (!pauseStart || !pauseEnd) {
-      Alert.alert('Required', 'Enter start and end dates');
+      Alert.alert(tr('common.required'), tr('subjects.enterDates'));
       return;
     }
     addPauseInterval({
@@ -187,7 +189,7 @@ export default function SubjectsScreen() {
           }}
         >
           <Text style={{ fontSize: 23, fontWeight: '800', color: t.text }}>
-            {mainTab === 'subjects' ? 'Subjects' : 'Rules'}
+            {mainTab === 'subjects' ? tr('tabs.subjects') : tr('tabs.rules')}
           </Text>
           <TouchableOpacity
             onPress={
@@ -209,7 +211,7 @@ export default function SubjectsScreen() {
           >
             <Plus size={16} color="#FFFFFF" />
             <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFFFFF' }}>
-              {mainTab === 'subjects' ? 'Subject' : 'Rule'}
+              {mainTab === 'subjects' ? tr('subjects.subjectBtn') : tr('subjects.ruleBtn')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -227,8 +229,8 @@ export default function SubjectsScreen() {
         >
           {(
             [
-              { key: 'subjects', label: 'Subjects' },
-              { key: 'rules', label: 'Rules & Pauses' },
+              { key: 'subjects', label: tr('tabs.subjects') },
+              { key: 'rules', label: tr('subjects.rulesAndPauses') },
             ] as { key: MainTab; label: string }[]
           ).map((tab) => (
             <TouchableOpacity
@@ -275,10 +277,10 @@ export default function SubjectsScreen() {
             >
               <Text style={{ fontSize: 42, marginBottom: 10 }}>📚</Text>
               <Text style={{ fontSize: 17, fontWeight: '700', color: t.text, marginBottom: 6 }}>
-                No subjects yet
+                {tr('subjects.noSubjects')}
               </Text>
               <Text style={{ fontSize: 13, color: t.textMuted, textAlign: 'center' }}>
-                Tap "Subject" above to add your first one
+                {tr('subjects.noSubjectsDesc')}
               </Text>
             </View>
           ) : (
@@ -324,7 +326,7 @@ export default function SubjectsScreen() {
                           {subject.name}
                         </Text>
                         <Text style={{ fontSize: 12, color: t.textMuted, marginTop: 2 }}>
-                          {done}/{total} done · {rate}%
+                          {done}/{total} {tr('common.done')} · {rate}%
                         </Text>
                       </View>
                       <TouchableOpacity
@@ -398,7 +400,7 @@ export default function SubjectsScreen() {
                   <Zap size={16} color={t.amber} />
                 </View>
                 <Text style={{ fontSize: 16, fontWeight: '700', color: t.text }}>
-                  Frequency Rules
+                  {tr('subjects.frequencyRules')}
                 </Text>
               </View>
               <TouchableOpacity
@@ -418,8 +420,7 @@ export default function SubjectsScreen() {
               </TouchableOpacity>
             </View>
             <Text style={{ fontSize: 12, color: t.textMuted, lineHeight: 18, marginBottom: 12 }}>
-              Force a subject to appear at a fixed frequency during a date range, overriding the
-              default rotation.
+              {tr('subjects.frequencyRulesDesc')}
             </Text>
             {weightRules.length === 0 ? (
               <View
@@ -430,7 +431,7 @@ export default function SubjectsScreen() {
                   alignItems: 'center',
                 }}
               >
-                <Text style={{ fontSize: 13, color: t.textFaint }}>No frequency rules yet</Text>
+                <Text style={{ fontSize: 13, color: t.textFaint }}>{tr('subjects.noFrequencyRules')}</Text>
               </View>
             ) : (
               <View style={{ gap: 10 }}>
@@ -474,10 +475,10 @@ export default function SubjectsScreen() {
                         </View>
                         <TouchableOpacity
                           onPress={() =>
-                            Alert.alert('Delete Rule', 'Remove this rule?', [
-                              { text: 'Cancel', style: 'cancel' },
+                            Alert.alert(tr('subjects.deleteRuleTitle'), tr('subjects.deleteRuleDesc'), [
+                              { text: tr('common.cancel'), style: 'cancel' },
                               {
-                                text: 'Delete',
+                                text: tr('common.delete'),
                                 style: 'destructive',
                                 onPress: () => removeWeightRule(rule.id),
                               },
@@ -534,7 +535,7 @@ export default function SubjectsScreen() {
                   <Pause size={16} color={t.accent} />
                 </View>
                 <Text style={{ fontSize: 16, fontWeight: '700', color: t.text }}>
-                  Pause Periods
+                  {tr('subjects.pausePeriods')}
                 </Text>
               </View>
               <TouchableOpacity
@@ -554,7 +555,7 @@ export default function SubjectsScreen() {
               </TouchableOpacity>
             </View>
             <Text style={{ fontSize: 12, color: t.textMuted, lineHeight: 18, marginBottom: 12 }}>
-              Schedule planned breaks (vacations, exams) and decide how sessions are handled.
+              {tr('subjects.pausePeriodsDesc')}
             </Text>
             {pauseIntervals.length === 0 ? (
               <View
@@ -565,7 +566,7 @@ export default function SubjectsScreen() {
                   alignItems: 'center',
                 }}
               >
-                <Text style={{ fontSize: 13, color: t.textFaint }}>No pauses scheduled</Text>
+                <Text style={{ fontSize: 13, color: t.textFaint }}>{tr('subjects.noPauses')}</Text>
               </View>
             ) : (
               <View style={{ gap: 10 }}>
@@ -598,10 +599,10 @@ export default function SubjectsScreen() {
                         </Text>
                         <TouchableOpacity
                           onPress={() =>
-                            Alert.alert('Delete Pause', 'Remove this pause?', [
-                              { text: 'Cancel', style: 'cancel' },
+                            Alert.alert(tr('subjects.deletePauseTitle'), tr('subjects.deletePauseDesc'), [
+                              { text: tr('common.cancel'), style: 'cancel' },
                               {
-                                text: 'Delete',
+                                text: tr('common.delete'),
                                 style: 'destructive',
                                 onPress: () => removePauseInterval(interval.id),
                               },
@@ -657,7 +658,7 @@ export default function SubjectsScreen() {
               }}
             >
               <Text style={{ fontSize: 19, fontWeight: '800', color: t.text }}>
-                {editingSubject ? 'Edit Subject' : 'New Subject'}
+                {editingSubject ? tr('subjects.editSubject') : tr('subjects.newSubject')}
               </Text>
               <TouchableOpacity onPress={() => setSubjectModal(false)}>
                 <X size={23} color={t.textMuted} />
@@ -673,12 +674,12 @@ export default function SubjectsScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Subject Name
+              {tr('subjects.subjectName')}
             </Text>
             <TextInput
               value={subjectName}
               onChangeText={setSubjectName}
-              placeholder="e.g., Mathematics"
+              placeholder={tr('subjects.subjectNamePlaceholder')}
               placeholderTextColor={t.textFaint}
               style={{
                 backgroundColor: t.cardAlt,
@@ -702,7 +703,7 @@ export default function SubjectsScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Color
+              {tr('subjects.color')}
             </Text>
             <ColorPicker selectedColor={selectedColor} onSelectColor={setSelectedColor} />
             <TouchableOpacity
@@ -716,7 +717,7 @@ export default function SubjectsScreen() {
               }}
             >
               <Text style={{ fontSize: 15, fontWeight: '800', color: '#FFFFFF' }}>
-                {editingSubject ? 'Save Changes' : 'Add Subject'}
+                {editingSubject ? tr('settings.saveChanges') : tr('subjects.addSubjectBtn')}
               </Text>
             </TouchableOpacity>
           </ScrollView>
@@ -744,7 +745,7 @@ export default function SubjectsScreen() {
               }}
             >
               <Text style={{ fontSize: 19, fontWeight: '800', color: t.text }}>
-                Add Frequency Rule
+                {tr('subjects.addFrequencyRule')}
               </Text>
               <TouchableOpacity onPress={() => setRuleModal(false)}>
                 <X size={23} color={t.textMuted} />
@@ -761,7 +762,7 @@ export default function SubjectsScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Subject
+              {tr('today.subject')}
             </Text>
             <ScrollView
               horizontal
@@ -806,7 +807,7 @@ export default function SubjectsScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Frequency
+              {tr('subjects.frequency')}
             </Text>
             <View style={{ gap: 7, marginBottom: 18 }}>
               {FREQUENCIES.map((f) => (
@@ -852,11 +853,11 @@ export default function SubjectsScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Date Range
+              {tr('subjects.dateRange')}
             </Text>
             <View style={{ flexDirection: 'row', gap: 10, marginBottom: 24 }}>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 5 }}>Start</Text>
+                <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 5 }}>{tr('subjects.start')}</Text>
                 <TextInput
                   value={ruleStart}
                   onChangeText={setRuleStart}
@@ -866,7 +867,7 @@ export default function SubjectsScreen() {
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 5 }}>End</Text>
+                <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 5 }}>{tr('subjects.end')}</Text>
                 <TextInput
                   value={ruleEnd}
                   onChangeText={setRuleEnd}
@@ -885,7 +886,7 @@ export default function SubjectsScreen() {
                 alignItems: 'center',
               }}
             >
-              <Text style={{ fontSize: 15, fontWeight: '800', color: '#FFFFFF' }}>Add Rule</Text>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: '#FFFFFF' }}>{tr('subjects.addRuleBtn')}</Text>
             </TouchableOpacity>
           </ScrollView>
         </View>
@@ -912,7 +913,7 @@ export default function SubjectsScreen() {
               }}
             >
               <Text style={{ fontSize: 19, fontWeight: '800', color: t.text }}>
-                Add Pause Period
+                {tr('subjects.addPausePeriod')}
               </Text>
               <TouchableOpacity onPress={() => setPauseModal(false)}>
                 <X size={23} color={t.textMuted} />
@@ -929,12 +930,12 @@ export default function SubjectsScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Reason (optional)
+              {tr('subjects.reasonOptional')}
             </Text>
             <TextInput
               value={pauseReason}
               onChangeText={setPauseReason}
-              placeholder="e.g. Vacation, Exams"
+              placeholder={tr('subjects.reasonPlaceholder')}
               placeholderTextColor={t.textFaint}
               style={{ ...inp(), marginBottom: 16 }}
             />
@@ -949,11 +950,11 @@ export default function SubjectsScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Date Range
+              {tr('subjects.dateRange')}
             </Text>
             <View style={{ flexDirection: 'row', gap: 10, marginBottom: 18 }}>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 5 }}>Start</Text>
+                <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 5 }}>{tr('subjects.start')}</Text>
                 <TextInput
                   value={pauseStart}
                   onChangeText={setPauseStart}
@@ -963,7 +964,7 @@ export default function SubjectsScreen() {
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 5 }}>End</Text>
+                <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 5 }}>{tr('subjects.end')}</Text>
                 <TextInput
                   value={pauseEnd}
                   onChangeText={setPauseEnd}
@@ -984,7 +985,7 @@ export default function SubjectsScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Strategy
+              {tr('subjects.strategy')}
             </Text>
             <View style={{ gap: 7, marginBottom: 24 }}>
               {PAUSE_STRATEGIES.map((s) => (
@@ -1022,7 +1023,7 @@ export default function SubjectsScreen() {
                 alignItems: 'center',
               }}
             >
-              <Text style={{ fontSize: 15, fontWeight: '800', color: '#FFFFFF' }}>Add Pause</Text>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: '#FFFFFF' }}>{tr('subjects.addPauseBtn')}</Text>
             </TouchableOpacity>
           </ScrollView>
         </View>

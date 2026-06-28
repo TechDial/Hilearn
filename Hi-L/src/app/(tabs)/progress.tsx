@@ -1,11 +1,13 @@
-import { View, Text, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Dimensions, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '@/utils/store';
 import { useTheme } from '@/utils/theme';
+import { useTranslation, useLanguageStore } from '@/utils/i18n';
 import { format, subDays, parseISO, eachDayOfInterval } from 'date-fns';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import Svg, { Text as SvgText, Line, Circle, Path } from 'react-native-svg';
+import { Wand2, RefreshCcw } from 'lucide-react-native';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CHART_WIDTH = SCREEN_WIDTH - 48;
@@ -17,10 +19,27 @@ type Period = '7d' | '30d' | '90d';
 export default function ProgressScreen() {
   const insets = useSafeAreaInsets();
   const t = useTheme();
+  const tr = useTranslation();
+  const language = useLanguageStore((s) => s.language);
   const subjects = useStore((s) => s.subjects);
   const reviews = useStore((s) => s.reviews);
   const sessions = useStore((s) => s.sessions);
   const [period, setPeriod] = useState<Period>('30d');
+  const [aiTips, setAiTips] = useState<string | null>(null);
+  const [loadingTips, setLoadingTips] = useState(false);
+
+  const generateAiTips = () => {
+    setLoadingTips(true);
+    // Simulate API call
+    setTimeout(() => {
+      if (language === 'pt') {
+        setAiTips('Dica da IA: Priorize a revisão de "Matemática", sua precisão recente caiu para 60%. Você tem 5 revisões agendadas para amanhã, tente distribuir o peso nas suas regras de frequência.');
+      } else {
+        setAiTips('AI Tip: Prioritize reviewing "Math", your recent accuracy dropped to 60%. You have 5 reviews scheduled for tomorrow, try spacing them out using frequency rules.');
+      }
+      setLoadingTips(false);
+    }, 1500);
+  };
 
   const periodDays = period === '7d' ? 7 : period === '30d' ? 30 : 90;
   const today = new Date();
@@ -122,7 +141,7 @@ export default function ProgressScreen() {
           borderBottomColor: t.border,
         }}
       >
-        <Text style={{ fontSize: 23, fontWeight: '800', color: t.text }}>Progress</Text>
+        <Text style={{ fontSize: 23, fontWeight: '800', color: t.text }}>{tr('progress.title')}</Text>
       </View>
 
       <ScrollView
@@ -160,7 +179,7 @@ export default function ProgressScreen() {
                   color: period === p ? '#FFFFFF' : t.textMuted,
                 }}
               >
-                {p === '7d' ? '7 days' : p === '30d' ? '30 days' : '90 days'}
+                {p === '7d' ? tr('progress.7days') : p === '30d' ? tr('progress.30days') : tr('progress.90days')}
               </Text>
             </TouchableOpacity>
           ))}
@@ -179,7 +198,7 @@ export default function ProgressScreen() {
           >
             <Text style={{ fontSize: 28, fontWeight: '900', color: '#FFFFFF' }}>{streak}</Text>
             <Text style={{ fontSize: 11, color: '#DDD6FE', fontWeight: '600', marginTop: 4 }}>
-              Day Streak
+              {tr('progress.dayStreak')}
             </Text>
           </View>
           <View
@@ -195,15 +214,15 @@ export default function ProgressScreen() {
               {completionRate}%
             </Text>
             <Text style={{ fontSize: 11, color: '#A7F3D0', fontWeight: '600', marginTop: 4 }}>
-              Completion
+              {tr('progress.completion')}
             </Text>
           </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 12, marginBottom: 18 }}>
           {[
-            { label: 'Reviews Done', value: totalCompleted },
-            { label: 'Sessions', value: totalSessions },
-            { label: 'Upcoming', value: totalPending },
+            { label: tr('progress.completed'), value: totalCompleted },
+            { label: tr('progress.totalSessions'), value: totalSessions },
+            { label: tr('progress.pendingReviews'), value: totalPending },
           ].map((stat) => (
             <View
               key={stat.label}
@@ -245,7 +264,7 @@ export default function ProgressScreen() {
           }}
         >
           <Text style={{ fontSize: 15, fontWeight: '700', color: t.text, marginBottom: 16 }}>
-            Daily Reviews Completed
+            {tr('progress.dailyActivity')}
           </Text>
           {dailyData.every((d) => d.done === 0) ? (
             <View
@@ -326,13 +345,13 @@ export default function ProgressScreen() {
           }}
         >
           <Text style={{ fontSize: 15, fontWeight: '700', color: t.text, marginBottom: 16 }}>
-            Reviews by Subject
+            {tr('progress.subjectBreakdown')}
           </Text>
           {subjectStats.length === 0 ? (
             <Text
               style={{ fontSize: 13, color: t.textFaint, textAlign: 'center', paddingVertical: 16 }}
             >
-              No subjects yet
+              {tr('progress.noData')}
             </Text>
           ) : (
             <View style={{ gap: 16 }}>
@@ -401,7 +420,7 @@ export default function ProgressScreen() {
             letterSpacing: 0.5,
           }}
         >
-          Subject Details
+          {tr('progress.subjectBreakdown')}
         </Text>
         <View style={{ gap: 10 }}>
           {subjectStats.map(
@@ -446,12 +465,12 @@ export default function ProgressScreen() {
                 </View>
                 <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
                   {[
-                    { label: 'Done', value: completed, color: t.green },
-                    { label: 'Skipped', value: skipped, color: t.amber },
-                    { label: 'Pending', value: pending, color: t.textMuted },
-                    { label: 'Sessions', value: sessionCount, color: '#3B82F6' },
+                    { label: tr('common.done'), value: completed, color: t.green },
+                    { label: tr('common.skip'), value: skipped, color: t.amber },
+                    { label: tr('today.pending'), value: pending, color: t.textMuted },
+                    { label: tr('subjects.sessions'), value: sessionCount, color: '#3B82F6' },
                     ...(avgAccuracy !== null
-                      ? [{ label: 'Accuracy', value: `${avgAccuracy}%`, color: t.accent }]
+                      ? [{ label: tr('progress.accuracy'), value: `${avgAccuracy}%`, color: t.accent }]
                       : []),
                   ].map((stat) => (
                     <View key={stat.label} style={{ alignItems: 'center', minWidth: 44 }}>
@@ -489,7 +508,7 @@ export default function ProgressScreen() {
                 letterSpacing: 0.5,
               }}
             >
-              Recent Sessions
+              {tr('subjects.sessions')}
             </Text>
             <View style={{ gap: 8 }}>
               {[...sessions]
@@ -547,7 +566,7 @@ export default function ProgressScreen() {
                               color: session.type === 'theory' ? t.accentText : t.amberText,
                             }}
                           >
-                            {session.type === 'theory' ? 'Theory' : 'Questions'}
+                            {session.type === 'theory' ? tr('common.theory') : tr('common.questions')}
                           </Text>
                         </View>
                         {session.duration && (
@@ -600,6 +619,67 @@ export default function ProgressScreen() {
             </View>
           </View>
         )}
+
+        {/* AI Study Tips */}
+        <View style={{ marginTop: 24, marginBottom: 12 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <Text
+              style={{
+                fontSize: 14,
+                fontWeight: '700',
+                color: t.textMuted,
+                textTransform: 'uppercase',
+                letterSpacing: 0.5,
+              }}
+            >
+              {tr('progress.aiTipsTitle')}
+            </Text>
+            {aiTips && (
+              <TouchableOpacity onPress={generateAiTips} style={{ padding: 4 }}>
+                <RefreshCcw size={16} color={t.textMuted} />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          <View
+            style={{
+              backgroundColor: t.accent + '15',
+              borderRadius: 16,
+              padding: 20,
+              borderWidth: 1,
+              borderColor: t.accent + '30',
+            }}
+          >
+            {!aiTips && !loadingTips ? (
+              <TouchableOpacity
+                onPress={generateAiTips}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  paddingVertical: 12,
+                }}
+              >
+                <Wand2 size={20} color={t.accent} />
+                <Text style={{ fontSize: 16, fontWeight: '700', color: t.accent }}>
+                  {tr('progress.getAiTips')}
+                </Text>
+              </TouchableOpacity>
+            ) : loadingTips ? (
+              <View style={{ paddingVertical: 12, alignItems: 'center' }}>
+                <ActivityIndicator color={t.accent} />
+              </View>
+            ) : (
+              <View style={{ flexDirection: 'row', gap: 12 }}>
+                <Wand2 size={20} color={t.accent} style={{ marginTop: 2 }} />
+                <Text style={{ flex: 1, fontSize: 15, color: t.text, lineHeight: 22 }}>
+                  {aiTips}
+                </Text>
+              </View>
+            )}
+          </View>
+        </View>
       </ScrollView>
     </View>
   );

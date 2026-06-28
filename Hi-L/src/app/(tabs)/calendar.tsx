@@ -2,6 +2,7 @@ import { View, Text, ScrollView, TouchableOpacity, Modal, TextInput } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '@/utils/store';
 import { useTheme } from '@/utils/theme';
+import { useTranslation } from '@/utils/i18n';
 import { useState } from 'react';
 import {
   format,
@@ -25,6 +26,7 @@ import { StatusBar } from 'expo-status-bar';
 export default function CalendarScreen() {
   const insets = useSafeAreaInsets();
   const t = useTheme();
+  const tr = useTranslation();
   const subjects = useStore((s) => s.subjects);
   const reviews = useStore((s) => s.reviews);
   const sessions = useStore((s) => s.sessions);
@@ -131,7 +133,7 @@ export default function CalendarScreen() {
               {format(currentMonth, 'MMMM yyyy')}
             </Text>
             <Text style={{ fontSize: 12, color: t.textMuted, marginTop: 2 }}>
-              {monthCompleted}/{monthTotal} done · {monthRate}%
+              {monthCompleted}/{monthTotal} {tr('common.done')} · {monthRate}%
             </Text>
           </View>
           <TouchableOpacity
@@ -158,7 +160,7 @@ export default function CalendarScreen() {
         <View style={{ paddingHorizontal: 12, paddingTop: 12 }}>
           {/* Day headers */}
           <View style={{ flexDirection: 'row', marginBottom: 6 }}>
-            {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+            {[tr('days.s'), tr('days.m'), tr('days.t'), tr('days.w'), tr('days.th'), tr('days.f'), tr('days.sa')].map((d, i) => (
               <View key={i} style={{ flex: 1, alignItems: 'center', paddingVertical: 4 }}>
                 <Text style={{ fontSize: 11, fontWeight: '800', color: t.textFaint }}>{d}</Text>
               </View>
@@ -285,7 +287,7 @@ export default function CalendarScreen() {
                   }}
                 >
                   <Text style={{ fontSize: 11, fontWeight: '700', color: t.accentText }}>
-                    TODAY
+                    {tr('calendar.todayLabel')}
                   </Text>
                 </View>
               )}
@@ -295,7 +297,7 @@ export default function CalendarScreen() {
                 {selectedDayReviews.length}
               </Text>
               <Text style={{ fontSize: 11, color: t.textMuted, fontWeight: '600' }}>
-                {selectedDayReviews.length === 1 ? 'item' : 'items'}
+                {selectedDayReviews.length === 1 ? tr('calendar.item') : tr('calendar.items')}
               </Text>
             </View>
           </View>
@@ -314,10 +316,10 @@ export default function CalendarScreen() {
             >
               <Text style={{ fontSize: 32, marginBottom: 10 }}>📭</Text>
               <Text style={{ fontSize: 15, fontWeight: '700', color: t.text, marginBottom: 6 }}>
-                Nothing scheduled
+                {tr('calendar.nothingScheduled')}
               </Text>
               <Text style={{ fontSize: 13, color: t.textMuted, textAlign: 'center' }}>
-                No studies or reviews planned for this day
+                {tr('calendar.noStudies')}
               </Text>
             </View>
           ) : (
@@ -372,7 +374,7 @@ export default function CalendarScreen() {
                               textTransform: 'uppercase',
                             }}
                           >
-                            {isPlan ? 'Study' : 'Review'}
+                            {isPlan ? tr('common.study') : tr('common.review')}
                           </Text>
                         </View>
                         <View
@@ -391,7 +393,7 @@ export default function CalendarScreen() {
                               textTransform: 'uppercase',
                             }}
                           >
-                            {review.status}
+                            {tr(`common.${review.status}`)}
                           </Text>
                         </View>
                       </View>
@@ -419,7 +421,7 @@ export default function CalendarScreen() {
                         }}
                       >
                         <Text style={{ fontSize: 12, color: t.greenText, fontWeight: '600' }}>
-                          {review.performance.correct}/{review.performance.total} correct ·{' '}
+                          {review.performance.correct}/{review.performance.total} {tr('today.correct')} ·{' '}
                           {Math.round(
                             (review.performance.correct / review.performance.total) * 100
                           )}
@@ -446,7 +448,7 @@ export default function CalendarScreen() {
                           >
                             <BookOpen size={14} color={t.accentText} />
                             <Text style={{ fontSize: 13, fontWeight: '700', color: t.accentText }}>
-                              Log in Today tab
+                              {tr('calendar.logInToday')}
                             </Text>
                           </View>
                         ) : (
@@ -465,7 +467,7 @@ export default function CalendarScreen() {
                           >
                             <CheckCircle size={14} color="#FFFFFF" />
                             <Text style={{ fontSize: 13, fontWeight: '700', color: '#FFFFFF' }}>
-                              Done
+                              {tr('common.done')}
                             </Text>
                           </TouchableOpacity>
                         )}
@@ -483,7 +485,7 @@ export default function CalendarScreen() {
                         >
                           <XCircle size={14} color={t.amberText} />
                           <Text style={{ fontSize: 13, fontWeight: '700', color: t.amberText }}>
-                            Skip
+                            {tr('common.skip')}
                           </Text>
                         </TouchableOpacity>
                         <TouchableOpacity
@@ -502,7 +504,7 @@ export default function CalendarScreen() {
                         >
                           <Clock size={14} color={t.textMuted} />
                           <Text style={{ fontSize: 13, fontWeight: '700', color: t.textMuted }}>
-                            Move
+                            {tr('calendar.move')}
                           </Text>
                         </TouchableOpacity>
                       </View>
@@ -525,7 +527,7 @@ export default function CalendarScreen() {
                         marginTop: 4,
                       }}
                     >
-                      Logged Sessions
+                      {tr('calendar.loggedSessions')}
                     </Text>
                   )}
                   {selectedDaySessions.map((session) => {
@@ -578,7 +580,7 @@ export default function CalendarScreen() {
                                 textTransform: 'uppercase',
                               }}
                             >
-                              Logged
+                              {tr('calendar.logged')}
                             </Text>
                           </View>
                         </View>
@@ -602,7 +604,7 @@ export default function CalendarScreen() {
                                 color: session.type === 'theory' ? t.accentText : t.amberText,
                               }}
                             >
-                              {session.type === 'theory' ? 'Theory' : 'Questions'}
+                              {session.type === 'theory' ? tr('common.theory') : tr('common.questions')}
                             </Text>
                           </View>
                           {session.duration != null && (
@@ -617,7 +619,7 @@ export default function CalendarScreen() {
                               }}
                             >
                               <Text style={{ fontSize: 11, fontWeight: '600', color: t.textMuted }}>
-                                {session.duration} min
+                                {session.duration} {tr('calendar.min')}
                               </Text>
                             </View>
                           )}
@@ -631,7 +633,7 @@ export default function CalendarScreen() {
                               }}
                             >
                               <Text style={{ fontSize: 11, fontWeight: '700', color: t.greenText }}>
-                                {accuracy}% correct
+                                {accuracy}% {tr('today.correct')}
                               </Text>
                             </View>
                           )}
@@ -687,9 +689,9 @@ export default function CalendarScreen() {
             }}
           >
             {[
-              { color: t.accent, label: 'Pending' },
-              { color: t.green, label: 'Completed' },
-              { color: t.amber, label: 'Skipped' },
+              { color: t.accent, label: tr('today.pending') },
+              { color: t.green, label: tr('common.done') },
+              { color: t.amber, label: tr('common.skip') },
             ].map((item) => (
               <View key={item.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <View
@@ -714,10 +716,10 @@ export default function CalendarScreen() {
         >
           <View style={{ backgroundColor: t.card, borderRadius: 22, padding: 24 }}>
             <Text style={{ fontSize: 18, fontWeight: '800', color: t.text, marginBottom: 4 }}>
-              Move Session
+              {tr('calendar.moveSession')}
             </Text>
             <Text style={{ fontSize: 13, color: t.textMuted, marginBottom: 18 }}>
-              Pick a new date
+              {tr('calendar.pickNewDate')}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 18 }}>
               {Array.from({ length: 7 }, (_, i) => {
@@ -750,7 +752,7 @@ export default function CalendarScreen() {
               })}
             </View>
             <Text style={{ fontSize: 12, fontWeight: '600', color: t.textMuted, marginBottom: 7 }}>
-              Or type a date (YYYY-MM-DD)
+              {tr('calendar.orTypeDate')} (YYYY-MM-DD)
             </Text>
             <TextInput
               value={rescheduleTarget}
@@ -782,7 +784,7 @@ export default function CalendarScreen() {
                   borderColor: t.border,
                 }}
               >
-                <Text style={{ fontSize: 14, fontWeight: '700', color: t.textMuted }}>Cancel</Text>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: t.textMuted }}>{tr('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleReschedule}
@@ -794,7 +796,7 @@ export default function CalendarScreen() {
                   alignItems: 'center',
                 }}
               >
-                <Text style={{ fontSize: 14, fontWeight: '700', color: '#FFFFFF' }}>Move</Text>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#FFFFFF' }}>{tr('calendar.move')}</Text>
               </TouchableOpacity>
             </View>
           </View>

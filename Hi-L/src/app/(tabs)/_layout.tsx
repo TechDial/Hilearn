@@ -1,9 +1,11 @@
 import { Tabs } from 'expo-router';
 import { Home, Calendar, BookOpen, BarChart2 } from 'lucide-react-native';
 import { useTheme } from '@/utils/theme';
+import { useTranslation } from '@/utils/i18n';
 
 export default function TabLayout() {
   const t = useTheme();
+  const tr = useTranslation();
   return (
     <Tabs
       screenOptions={{
@@ -21,26 +23,26 @@ export default function TabLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: 'Today', tabBarIcon: ({ color }) => <Home color={color} size={23} /> }}
+        options={{ title: tr('tabs.today'), tabBarIcon: ({ color }) => <Home color={color} size={23} /> }}
       />
       <Tabs.Screen
         name="calendar"
         options={{
-          title: 'Calendar',
+          title: tr('tabs.calendar'),
           tabBarIcon: ({ color }) => <Calendar color={color} size={23} />,
         }}
       />
       <Tabs.Screen
         name="progress"
         options={{
-          title: 'Progress',
+          title: tr('tabs.progress'),
           tabBarIcon: ({ color }) => <BarChart2 color={color} size={23} />,
         }}
       />
       <Tabs.Screen
         name="subjects"
         options={{
-          title: 'Subjects',
+          title: tr('tabs.subjects'),
           tabBarIcon: ({ color }) => <BookOpen color={color} size={23} />,
         }}
       />
