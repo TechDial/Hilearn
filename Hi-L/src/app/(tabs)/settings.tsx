@@ -1,8 +1,8 @@
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert, Switch } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert, Switch, Modal, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '@/utils/store';
 import { useState } from 'react';
-import { User, Calendar, BookOpen, Trash2, RotateCcw, Globe, Download, Database } from 'lucide-react-native';
+import { User, Calendar, BookOpen, Trash2, RotateCcw, Globe, Download, Database, LogOut } from 'lucide-react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation, useLanguageStore, LANGUAGES, SupportedLanguage } from '@/utils/i18n';
 import * as FileSystem from 'expo-file-system';
@@ -38,6 +38,20 @@ export default function SettingsScreen() {
   const [studyDays, setStudyDays] = useState<number[]>(settings.studyDays || [1, 2, 3, 4, 5]);
   const [reviewAnyDay, setReviewAnyDay] = useState(settings.reviewAnyDay ?? true);
   const [saved, setSaved] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [logoutLoading, setLogoutLoading] = useState(false);
+
+  const handleLogout = async () => {
+    setLogoutLoading(true);
+    try {
+      await supabase.auth.signOut();
+      setShowLogoutModal(false);
+    } catch (error: any) {
+      Alert.alert('Logout Error', error.message || 'An error occurred during logout');
+    } finally {
+      setLogoutLoading(false);
+    }
+  };
 
   const toggleDay = (day: number) => {
     if (studyDays.includes(day)) {
@@ -508,6 +522,44 @@ export default function SettingsScreen() {
           </View>
         </View>
 
+        {/* Account Settings */}
+        <View
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderRadius: 20,
+            padding: 20,
+            marginBottom: 16,
+            borderWidth: 1,
+            borderColor: '#E5E7EB',
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 18 }}>
+            <View style={{ backgroundColor: '#F3E8FF', borderRadius: 10, padding: 8 }}>
+              <User size={20} color="#8B5CF6" />
+            </View>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: '#111827' }}>
+              Account
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => setShowLogoutModal(true)}
+            style={{
+              backgroundColor: '#F3F4F6',
+              borderRadius: 12,
+              paddingVertical: 14,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+            }}
+          >
+            <LogOut size={16} color="#EF4444" />
+            <Text style={{ fontSize: 15, fontWeight: '700', color: '#EF4444' }}>
+              Log Out
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Export Data */}
         <View
           style={{
@@ -626,6 +678,96 @@ export default function SettingsScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* Logout Confirmation Modal */}
+      <Modal
+        visible={showLogoutModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowLogoutModal(false)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0, 0, 0, 0.4)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 24,
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: '#FFFFFF',
+              borderRadius: 24,
+              padding: 24,
+              width: '100%',
+              maxWidth: 320,
+              borderWidth: 1,
+              borderColor: '#E5E7EB',
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 10 },
+              shadowOpacity: 0.1,
+              shadowRadius: 20,
+              elevation: 5,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 20,
+                fontWeight: '800',
+                color: '#111827',
+                textAlign: 'center',
+                marginBottom: 8,
+              }}
+            >
+              Log Out
+            </Text>
+            <Text
+              style={{
+                fontSize: 14,
+                color: '#6B7280',
+                textAlign: 'center',
+                marginBottom: 24,
+                lineHeight: 20,
+              }}
+            >
+              Are you sure you want to log out of your HiLearn account?
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <TouchableOpacity
+                onPress={() => setShowLogoutModal(false)}
+                style={{
+                  flex: 1,
+                  backgroundColor: '#F3F4F6',
+                  borderRadius: 12,
+                  paddingVertical: 14,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 15, fontWeight: '700', color: '#4B5563' }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleLogout}
+                disabled={logoutLoading}
+                style={{
+                  flex: 1,
+                  backgroundColor: '#EF4444',
+                  borderRadius: 12,
+                  paddingVertical: 14,
+                  alignItems: 'center',
+                  opacity: logoutLoading ? 0.7 : 1,
+                }}
+              >
+                {logoutLoading ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#FFFFFF' }}>Log Out</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
