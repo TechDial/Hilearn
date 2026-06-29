@@ -193,14 +193,14 @@ export default function AuthScreen() {
           </Svg>
           <Text
             style={{
-              fontSize: 34,
-              fontWeight: '900',
-              color: '#FFFFFF',
+              fontSize: 38,
               marginTop: 16,
-              letterSpacing: -0.5,
+              letterSpacing: -1,
+              textAlign: 'center',
             }}
           >
-            Hilearn
+            <Text style={{ fontWeight: '900', color: '#FFFFFF' }}>Hi</Text>
+            <Text style={{ fontWeight: '300', color: '#E9D5FF' }}>learn</Text>
           </Text>
           <Text
             style={{
