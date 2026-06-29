@@ -166,30 +166,33 @@ export default function AuthScreen() {
         <View style={{ alignItems: 'center', marginBottom: 36 }}>
           <Svg width={80} height={80} viewBox="0 0 100 100">
             <Defs>
-              <SvgLinearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <SvgLinearGradient id="bubbleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                 <Stop offset="0%" stopColor="#FFFFFF" />
-                <Stop offset="100%" stopColor="#E9D5FF" />
+                <Stop offset="100%" stopColor="#F3E8FF" />
               </SvgLinearGradient>
             </Defs>
-            {/* Minimalist open book */}
+            {/* Friendly rounded speech bubble representing "Hi" */}
             <Path
-              d="M 15 52 Q 35 42 50 52 Q 65 42 85 52 L 85 77 Q 65 67 50 77 Q 35 67 15 77 Z"
-              fill="url(#logoGrad)"
+              d="M 50 15 C 75 15 90 32 90 50 C 90 65 77 77 62 81 L 65 91 L 52 85 C 51.3 85 50.6 85 50 85 C 25 85 10 68 10 50 C 10 32 25 15 50 15 Z"
+              fill="url(#bubbleGrad)"
             />
-            {/* Center page separator */}
+            {/* Minimalist open book symbol representing "learn" */}
             <Path
-              d="M 50 52 L 50 77"
-              stroke="#7C3AED"
-              strokeWidth={3}
+              d="M 30 45 C 40 37 49 43 49 43 C 49 43 58 37 68 45 L 68 63 C 58 55 49 61 49 61 C 49 61 40 55 30 63 Z"
+              fill="#7C3AED"
+            />
+            {/* Center line separator for pages */}
+            <Path
+              d="M 49 43 L 49 61"
+              stroke="#F3E8FF"
+              strokeWidth={2.5}
               strokeLinecap="round"
             />
-            {/* Floating Sparkles/Star of knowledge */}
+            {/* Floating knowledge spark above the book */}
             <Path
-              d="M 50 15 L 53 25 L 63 28 L 53 31 L 50 41 L 47 31 L 37 28 L 47 25 Z"
-              fill="#FFFFFF"
+              d="M 49 25 L 51 30 L 56 31.5 L 51 33 L 49 38 L 47 33 L 42 31.5 L 47 30 Z"
+              fill="#7C3AED"
             />
-            <Circle cx={28} cy={32} r={3} fill="#FFFFFF" opacity={0.8} />
-            <Circle cx={72} cy={30} r={4} fill="#FFFFFF" opacity={0.6} />
           </Svg>
           <Text
             style={{
