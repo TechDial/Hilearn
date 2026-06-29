@@ -6,13 +6,14 @@ import { useTranslation, useLanguageStore } from '@/utils/i18n';
 import { format, subDays, parseISO, eachDayOfInterval } from 'date-fns';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import Svg, { Text as SvgText, Line, Circle, Path } from 'react-native-svg';
-import { Wand2, RefreshCcw } from 'lucide-react-native';
+import Svg, { Text as SvgText, Line, Circle, Path, Rect, G } from 'react-native-svg';
+import { Wand2, RefreshCcw, TrendingUp, HelpCircle } from 'lucide-react-native';
+import { StudySession } from '@/types';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CHART_WIDTH = SCREEN_WIDTH - 48;
-const BAR_CHART_HEIGHT = 160;
-const LINE_CHART_HEIGHT = 140;
+const LINE_CHART_HEIGHT = 160;
+const BAR_CHART_HEIGHT = 180;
 
 type Period = '7d' | '30d' | '90d';
 
@@ -30,7 +31,6 @@ export default function ProgressScreen() {
 
   const generateAiTips = () => {
     setLoadingTips(true);
-    // Simulate API call
     setTimeout(() => {
       if (language === 'pt') {
         setAiTips('Dica da IA: Priorize a revisão de "Matemática", sua precisão recente caiu para 60%. Você tem 5 revisões agendadas para amanhã, tente distribuir o peso nas suas regras de frequência.');
@@ -75,30 +75,79 @@ export default function ProgressScreen() {
 
   const maxDaily = Math.max(...dailyData.map((d) => d.done), 1);
 
-  // --- Per-subject stats ---
+  const buildDailyActivityPath = () => {
+    if (dailyData.length === 0) return '';
+    const stepX = CHART_WIDTH / (dailyData.length - 1 || 1);
+    return dailyData
+      .map((d, i) => {
+        const x = i * stepX;
+        const y = LINE_CHART_HEIGHT - 20 - (d.done / maxDaily) * (LINE_CHART_HEIGHT - 40);
+        return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+      })
+      .join(' ');
+  };
+
+  // --- Helper to get accuracy stats and trend ---
+  const getSubjectQuestionStats = (subId: string) => {
+    const subSessions = sessions.filter((s) => s.subjectId === subId);
+    const questionSessions = subSessions.filter(
+      (s) => s.type === 'questions' && s.stats && s.stats.total > 0
+    );
+    const correct = questionSessions.reduce((acc, s) => acc + s.stats!.correct, 0);
+    const total = questionSessions.reduce((acc, s) => acc + s.stats!.total, 0);
+    const accuracy = total > 0 ? Math.round((correct / total) * 100) : null;
+
+    // Trend calculation
+    const sorted = [...questionSessions].sort(
+      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+    );
+    let trend: 'rising' | 'falling' | 'stable' = 'stable';
+    if (sorted.length >= 2) {
+      const mid = Math.floor(sorted.length / 2);
+      const firstHalf = sorted.slice(0, mid);
+      const secondHalf = sorted.slice(mid);
+      const acc1 = firstHalf.reduce((acc, s) => acc + (s.stats!.correct / s.stats!.total) * 100, 0) / firstHalf.length;
+      const acc2 = secondHalf.reduce((acc, s) => acc + (s.stats!.correct / s.stats!.total) * 100, 0) / secondHalf.length;
+      if (acc2 - acc1 > 2) trend = 'rising';
+      else if (acc1 - acc2 > 2) trend = 'falling';
+    }
+
+    return { correct, total, accuracy, sessionCount: questionSessions.length, trend };
+  };
+
+  const getAccuracyColor = (accuracy: number) => {
+    if (accuracy >= 75) return '#10B981'; // Green
+    if (accuracy >= 55) return '#F59E0B'; // Yellow
+    return '#EF4444'; // Red
+  };
+
+  const getTrendBadge = (trend: 'rising' | 'falling' | 'stable') => {
+    if (trend === 'rising') return { arrow: '↑', color: '#10B981', label: 'Rising' };
+    if (trend === 'falling') return { arrow: '↓', color: '#EF4444', label: 'Falling' };
+    return { arrow: '→', color: '#6B7280', label: 'Stable' };
+  };
+
+  // --- Overall Question Data Stats ---
+  const allQuestionSessions = sessions.filter(
+    (s) => s.type === 'questions' && s.stats && s.stats.total > 0
+  );
+  const hasQuestionData = allQuestionSessions.length > 0;
+
+  const overallCorrect = allQuestionSessions.reduce((acc, s) => acc + s.stats!.correct, 0);
+  const overallTotal = allQuestionSessions.reduce((acc, s) => acc + s.stats!.total, 0);
+  const overallAccuracy = overallTotal > 0 ? Math.round((overallCorrect / overallTotal) * 100) : 0;
+
+  // --- Per-subject statistics ---
   const subjectStats = subjects
     .map((sub) => {
       const subReviews = reviews.filter((r) => r.subjectId === sub.id);
-      const subSessions = sessions.filter((s) => s.subjectId === sub.id);
       const completed = subReviews.filter((r) => r.status === 'completed').length;
       const skipped = subReviews.filter((r) => r.status === 'skipped').length;
       const pending = subReviews.filter((r) => r.status === 'pending').length;
       const total = completed + skipped + pending;
       const rate = total > 0 ? Math.round((completed / total) * 100) : 0;
 
-      // Average accuracy for questions
-      const questionSessions = subSessions.filter(
-        (s) => s.type === 'questions' && s.stats && s.stats.total > 0
-      );
-      const avgAccuracy =
-        questionSessions.length > 0
-          ? Math.round(
-              questionSessions.reduce(
-                (acc, s) => acc + (s.stats!.correct / s.stats!.total) * 100,
-                0
-              ) / questionSessions.length
-            )
-          : null;
+      const qStats = getSubjectQuestionStats(sub.id);
 
       return {
         subject: sub,
@@ -107,22 +156,31 @@ export default function ProgressScreen() {
         pending,
         total,
         rate,
-        avgAccuracy,
-        sessionCount: subSessions.length,
+        avgAccuracy: qStats.accuracy,
+        correctQuestions: qStats.correct,
+        totalQuestions: qStats.total,
+        questionSessionsCount: qStats.sessionCount,
+        trend: qStats.trend,
+        sessionCount: sessions.filter((s) => s.subjectId === sub.id).length,
       };
     })
     .sort((a, b) => b.completed - a.completed);
 
-  const maxSubjectCompleted = Math.max(...subjectStats.map((s) => s.completed), 1);
+  const subjectsWithQuestionData = subjectStats.filter((s) => s.avgAccuracy !== null);
 
-  // --- Line chart path ---
-  const buildLinePath = () => {
-    if (dailyData.length === 0) return '';
-    const stepX = CHART_WIDTH / (dailyData.length - 1 || 1);
-    return dailyData
-      .map((d, i) => {
+  // --- Line chart path: Accuracy Trend Over Time ---
+  const chronologicalQuestionSessions = [...allQuestionSessions].sort(
+    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+  );
+
+  const buildAccuracyTrendPath = () => {
+    if (chronologicalQuestionSessions.length === 0) return '';
+    const stepX = CHART_WIDTH / (chronologicalQuestionSessions.length - 1 || 1);
+    return chronologicalQuestionSessions
+      .map((s, i) => {
         const x = i * stepX;
-        const y = LINE_CHART_HEIGHT - 20 - (d.done / maxDaily) * (LINE_CHART_HEIGHT - 40);
+        const acc = Math.round((s.stats!.correct / s.stats!.total) * 100);
+        const y = LINE_CHART_HEIGHT - 20 - (acc / 100) * (LINE_CHART_HEIGHT - 40);
         return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
       })
       .join(' ');
@@ -147,6 +205,7 @@ export default function ProgressScreen() {
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 24 }}
+        showsVerticalScrollIndicator={false}
       >
         {/* Period selector */}
         <View
@@ -186,7 +245,7 @@ export default function ProgressScreen() {
         </View>
 
         {/* Summary cards */}
-        <View style={{ flexDirection: 'row', gap: 12, marginBottom: 14 }}>
+        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
           <View
             style={{
               flex: 1,
@@ -217,8 +276,27 @@ export default function ProgressScreen() {
               {tr('progress.completion')}
             </Text>
           </View>
+          {hasQuestionData && (
+            <View
+              style={{
+                flex: 1,
+                backgroundColor: getAccuracyColor(overallAccuracy),
+                borderRadius: 16,
+                padding: 16,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ fontSize: 28, fontWeight: '900', color: '#FFFFFF' }}>
+                {overallAccuracy}%
+              </Text>
+              <Text style={{ fontSize: 11, color: '#FFFFFF', opacity: 0.8, fontWeight: '600', marginTop: 4, textAlign: 'center' }}>
+                Overall Accuracy
+              </Text>
+            </View>
+          )}
         </View>
-        <View style={{ flexDirection: 'row', gap: 12, marginBottom: 18 }}>
+
+        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 20 }}>
           {[
             { label: tr('progress.completed'), value: totalCompleted },
             { label: tr('progress.totalSessions'), value: totalSessions },
@@ -251,6 +329,258 @@ export default function ProgressScreen() {
             </View>
           ))}
         </View>
+
+        {/* ==================================================== */}
+        {/* NEW QUESTION PERFORMANCE GRAPHICS SECTION           */}
+        {/* ==================================================== */}
+        {hasQuestionData && (
+          <View style={{ marginBottom: 20 }}>
+            <Text
+              style={{
+                fontSize: 14,
+                fontWeight: '700',
+                color: t.textMuted,
+                marginBottom: 10,
+                textTransform: 'uppercase',
+                letterSpacing: 0.5,
+              }}
+            >
+              Question Performance
+            </Text>
+
+            {/* 1. Accuracy by Subject - Horizontal Bar Chart */}
+            <View
+              style={{
+                backgroundColor: t.card,
+                borderRadius: 20,
+                padding: 20,
+                marginBottom: 14,
+                borderWidth: 1,
+                borderColor: t.border,
+              }}
+            >
+              <Text style={{ fontSize: 15, fontWeight: '700', color: t.text, marginBottom: 16 }}>
+                Accuracy by Subject
+              </Text>
+              <View style={{ gap: 14 }}>
+                {subjectsWithQuestionData.map(({ subject, avgAccuracy, correctQuestions, totalQuestions, trend }) => {
+                  const accColor = getAccuracyColor(avgAccuracy!);
+                  const trendBadge = getTrendBadge(trend);
+
+                  return (
+                    <View key={subject.id} style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      {/* Subject info */}
+                      <Text
+                        style={{ fontSize: 13, fontWeight: '600', color: t.text, width: 80 }}
+                        numberOfLines={1}
+                      >
+                        {subject.name}
+                      </Text>
+
+                      {/* Bar wrapper */}
+                      <View style={{ flex: 1, height: 16, backgroundColor: t.cardAlt, borderRadius: 8, overflow: 'hidden', marginHorizontal: 8 }}>
+                        <View
+                          style={{
+                            width: `${avgAccuracy}%`,
+                            height: '100%',
+                            backgroundColor: accColor,
+                            borderRadius: 8,
+                          }}
+                        />
+                      </View>
+
+                      {/* Stats and Trend */}
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, width: 70, justifyContent: 'flex-end' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: accColor }}>
+                          {avgAccuracy}%
+                        </Text>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: trendBadge.color }}>
+                          {trendBadge.arrow}
+                        </Text>
+                        <Text style={{ fontSize: 9, color: t.textFaint }}>
+                          ({correctQuestions}/{totalQuestions})
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* 2. Accuracy Trend Over Time - Line Chart */}
+            <View
+              style={{
+                backgroundColor: t.card,
+                borderRadius: 20,
+                padding: 20,
+                marginBottom: 14,
+                borderWidth: 1,
+                borderColor: t.border,
+              }}
+            >
+              <Text style={{ fontSize: 15, fontWeight: '700', color: t.text, marginBottom: 16 }}>
+                Accuracy Trend Over Time
+              </Text>
+              <Svg width={CHART_WIDTH} height={LINE_CHART_HEIGHT}>
+                {/* Underlay grid lines */}
+                {[0, 0.25, 0.5, 0.75, 1].map((frac, i) => {
+                  const y = LINE_CHART_HEIGHT - 20 - frac * (LINE_CHART_HEIGHT - 40);
+                  return (
+                    <Line
+                      key={i}
+                      x1={0}
+                      y1={y}
+                      x2={CHART_WIDTH}
+                      y2={y}
+                      stroke={t.border}
+                      strokeWidth={1}
+                    />
+                  );
+                })}
+
+                {/* 75% threshold dashed line */}
+                <Line
+                  x1={0}
+                  y1={LINE_CHART_HEIGHT - 20 - 0.75 * (LINE_CHART_HEIGHT - 40)}
+                  x2={CHART_WIDTH}
+                  y2={LINE_CHART_HEIGHT - 20 - 0.75 * (LINE_CHART_HEIGHT - 40)}
+                  stroke="#10B981"
+                  strokeWidth={1.5}
+                  strokeDasharray="4,4"
+                />
+                <SvgText
+                  x={10}
+                  y={LINE_CHART_HEIGHT - 25 - 0.75 * (LINE_CHART_HEIGHT - 40)}
+                  fontSize={9}
+                  fontWeight="bold"
+                  fill="#10B981"
+                >
+                  75% Threshold
+                </SvgText>
+
+                {/* Line Path */}
+                {chronologicalQuestionSessions.length >= 2 && (
+                  <Path
+                    d={buildAccuracyTrendPath()}
+                    stroke={t.accent}
+                    strokeWidth={2}
+                    fill="none"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                )}
+
+                {/* Session Dots */}
+                {chronologicalQuestionSessions.map((session, i) => {
+                  const stepX = CHART_WIDTH / (chronologicalQuestionSessions.length - 1 || 1);
+                  const x = i * stepX;
+                  const acc = Math.round((session.stats!.correct / session.stats!.total) * 100);
+                  const y = LINE_CHART_HEIGHT - 20 - (acc / 100) * (LINE_CHART_HEIGHT - 40);
+                  const sub = subjects.find((s) => s.id === session.subjectId);
+
+                  return (
+                    <Circle
+                      key={session.id}
+                      cx={x}
+                      cy={y}
+                      r={5}
+                      fill={sub?.color || t.accent}
+                      stroke="#FFFFFF"
+                      strokeWidth={1.5}
+                    />
+                  );
+                })}
+              </Svg>
+            </View>
+
+            {/* 3. Accuracy Comparison - Vertical Bar Chart */}
+            <View
+              style={{
+                backgroundColor: t.card,
+                borderRadius: 20,
+                padding: 20,
+                marginBottom: 14,
+                borderWidth: 1,
+                borderColor: t.border,
+              }}
+            >
+              <Text style={{ fontSize: 15, fontWeight: '700', color: t.text, marginBottom: 20 }}>
+                Accuracy Comparison
+              </Text>
+              <Svg width={CHART_WIDTH} height={BAR_CHART_HEIGHT}>
+                {/* Horizontal grid lines */}
+                {[0, 0.25, 0.5, 0.75, 1].map((frac, i) => {
+                  const y = BAR_CHART_HEIGHT - 30 - frac * (BAR_CHART_HEIGHT - 50);
+                  return (
+                    <G key={i}>
+                      <Line
+                        x1={30}
+                        y1={y}
+                        x2={CHART_WIDTH}
+                        y2={y}
+                        stroke={t.border}
+                        strokeWidth={1}
+                      />
+                      <SvgText
+                        x={25}
+                        y={y + 4}
+                        fontSize={9}
+                        fill={t.textFaint}
+                        textAnchor="end"
+                      >
+                        {Math.round(frac * 100)}%
+                      </SvgText>
+                    </G>
+                  );
+                })}
+
+                {/* Side-by-side vertical bars */}
+                {subjectsWithQuestionData.map(({ subject, avgAccuracy }, idx) => {
+                  const barWidth = 30;
+                  const gap = (CHART_WIDTH - 40) / subjectsWithQuestionData.length;
+                  const x = 40 + idx * gap;
+                  const yVal = (avgAccuracy! / 100) * (BAR_CHART_HEIGHT - 50);
+                  const y = BAR_CHART_HEIGHT - 30 - yVal;
+
+                  return (
+                    <G key={subject.id}>
+                      {/* The Bar */}
+                      <Rect
+                        x={x}
+                        y={y}
+                        width={barWidth}
+                        height={yVal}
+                        fill={subject.color}
+                        rx={4}
+                      />
+                      {/* Accuracy text above bar */}
+                      <SvgText
+                        x={x + barWidth / 2}
+                        y={y - 6}
+                        fontSize={10}
+                        fontWeight="bold"
+                        fill={t.text}
+                        textAnchor="middle"
+                      >
+                        {avgAccuracy}%
+                      </SvgText>
+                      {/* Subject Name abbreviation below bar */}
+                      <SvgText
+                        x={x + barWidth / 2}
+                        y={BAR_CHART_HEIGHT - 12}
+                        fontSize={9}
+                        fill={t.textMuted}
+                        textAnchor="middle"
+                      >
+                        {subject.name.slice(0, 4)}
+                      </SvgText>
+                    </G>
+                  );
+                })}
+              </Svg>
+            </View>
+          </View>
+        )}
 
         {/* Daily activity line chart */}
         <View
@@ -291,7 +621,7 @@ export default function ProgressScreen() {
                 );
               })}
               <Path
-                d={buildLinePath()}
+                d={buildDailyActivityPath()}
                 stroke={t.accent}
                 strokeWidth={2.5}
                 fill="none"
@@ -424,7 +754,19 @@ export default function ProgressScreen() {
         </Text>
         <View style={{ gap: 10 }}>
           {subjectStats.map(
-            ({ subject, completed, skipped, pending, rate, avgAccuracy, sessionCount }) => (
+            ({
+              subject,
+              completed,
+              skipped,
+              pending,
+              rate,
+              avgAccuracy,
+              correctQuestions,
+              totalQuestions,
+              questionSessionsCount,
+              trend,
+              sessionCount,
+            }) => (
               <View
                 key={subject.id}
                 style={{
@@ -463,15 +805,12 @@ export default function ProgressScreen() {
                     </Text>
                   </View>
                 </View>
-                <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+                <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap', marginBottom: avgAccuracy !== null ? 12 : 0 }}>
                   {[
                     { label: tr('common.done'), value: completed, color: t.green },
                     { label: tr('common.skip'), value: skipped, color: t.amber },
                     { label: tr('today.pending'), value: pending, color: t.textMuted },
                     { label: tr('subjects.sessions'), value: sessionCount, color: '#3B82F6' },
-                    ...(avgAccuracy !== null
-                      ? [{ label: tr('progress.accuracy'), value: `${avgAccuracy}%`, color: t.accent }]
-                      : []),
                   ].map((stat) => (
                     <View key={stat.label} style={{ alignItems: 'center', minWidth: 44 }}>
                       <Text style={{ fontSize: 18, fontWeight: '800', color: stat.color }}>
@@ -490,6 +829,61 @@ export default function ProgressScreen() {
                     </View>
                   ))}
                 </View>
+
+                {/* DEDICATED QUESTIONS SECTION */}
+                {avgAccuracy !== null && (
+                  <View
+                    style={{
+                      borderTopWidth: 1,
+                      borderTopColor: t.border,
+                      paddingTop: 12,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <HelpCircle size={14} color={t.textMuted} />
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: t.textMuted }}>
+                          Questions Stats ({questionSessionsCount} sessions)
+                        </Text>
+                      </View>
+                      <View
+                        style={{
+                          backgroundColor: getTrendBadge(trend).color + '15',
+                          borderRadius: 6,
+                          paddingHorizontal: 6,
+                          paddingVertical: 2,
+                        }}
+                      >
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: getTrendBadge(trend).color }}>
+                          {getTrendBadge(trend).arrow} {getTrendBadge(trend).label}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <Text style={{ fontSize: 24, fontWeight: '900', color: getAccuracyColor(avgAccuracy) }}>
+                        {avgAccuracy}%
+                      </Text>
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                          <Text style={{ fontSize: 10, color: t.textFaint }}>Accuracy Ratio</Text>
+                          <Text style={{ fontSize: 10, fontWeight: '700', color: t.textMuted }}>
+                            {correctQuestions}/{totalQuestions}
+                          </Text>
+                        </View>
+                        <View style={{ height: 6, backgroundColor: t.cardAlt, borderRadius: 3, overflow: 'hidden' }}>
+                          <View
+                            style={{
+                              width: `${avgAccuracy}%`,
+                              height: '100%',
+                              backgroundColor: getAccuracyColor(avgAccuracy),
+                              borderRadius: 3,
+                            }}
+                          />
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                )}
               </View>
             )
           )}
@@ -546,9 +940,32 @@ export default function ProgressScreen() {
                         </Text>
                         <Text style={{ fontSize: 11, color: t.textFaint }}>{session.date}</Text>
                       </View>
-                      <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 6 }}>
+                      <Text style={{ fontSize: 12, color: t.textMuted, marginBottom: 8 }}>
                         {session.topic}
                       </Text>
+
+                      {/* Accuracy badge & mini bar for question sessions */}
+                      {session.type === 'questions' && accuracy !== null && (
+                        <View style={{ marginBottom: 8 }}>
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                            <Text style={{ fontSize: 10, color: t.textFaint }}>Session Accuracy</Text>
+                            <Text style={{ fontSize: 10, fontWeight: '700', color: getAccuracyColor(accuracy) }}>
+                              {session.stats!.correct}/{session.stats!.total} ({accuracy}%)
+                            </Text>
+                          </View>
+                          <View style={{ height: 4, backgroundColor: t.cardAlt, borderRadius: 2, overflow: 'hidden' }}>
+                            <View
+                              style={{
+                                width: `${accuracy}%`,
+                                height: '100%',
+                                backgroundColor: getAccuracyColor(accuracy),
+                                borderRadius: 2,
+                              }}
+                            />
+                          </View>
+                        </View>
+                      )}
+
                       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                         <View
                           style={{
@@ -586,14 +1003,14 @@ export default function ProgressScreen() {
                         {accuracy !== null && (
                           <View
                             style={{
-                              backgroundColor: t.accentLight,
+                              backgroundColor: getAccuracyColor(accuracy) + '15',
                               borderRadius: 5,
                               paddingHorizontal: 7,
                               paddingVertical: 2,
                             }}
                           >
-                            <Text style={{ fontSize: 10, fontWeight: '700', color: t.accentText }}>
-                              {accuracy}%
+                            <Text style={{ fontSize: 10, fontWeight: '700', color: getAccuracyColor(accuracy) }}>
+                              {accuracy}% Score
                             </Text>
                           </View>
                         )}
