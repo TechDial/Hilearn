@@ -203,7 +203,7 @@ export default function AuthScreen() {
             }}
           >
             <Text style={{ fontWeight: '900', color: '#FFFFFF' }}>Hi</Text>
-            <Text style={{ fontWeight: '300', color: '#E9D5FF' }}>learn</Text>
+            <Text style={{ fontWeight: '300', color: '#F3E8FF' }}>Learn</Text>
           </Text>
           <Text
             style={{
